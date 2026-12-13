@@ -8,7 +8,7 @@ Features:
 - C1-smooth cubic smoothstep keyframe pan/tilt via native ffmpeg crop expression
 - Native frame-preserving slow-mo (setpts + explicit -r) with optional minterpolate
 - Crisp Lanczos downscale + CAS sharpening + silent faststart H.264 MP4 output
-- Optional palette-optimized GIF (gifsicle) and animated WebP (gif2webp on macOS)
+- Optional palette-optimized GIF (gifsicle) and animated WebP (gif2webp or libwebp)
 """
 import argparse
 import json
@@ -149,7 +149,7 @@ def export_gif(mp4_path, gif_path, gif_fps, gif_width, optimize=True, quiet=Fals
 
 
 def export_webp(mp4_path, webp_path, gif_fps, gif_width, webp_quality=78):
-    """Export animated WebP via gif2webp (works on macOS Homebrew ffmpeg without libwebp)."""
+    """Export animated WebP via gif2webp (with ffmpeg libwebp fallback)."""
     if shutil.which("gif2webp"):
         with tempfile.TemporaryDirectory(prefix="gif2webp_") as tmp:
             tmp_gif = os.path.join(tmp, "src.gif")

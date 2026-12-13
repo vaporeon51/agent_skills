@@ -3,7 +3,7 @@
 Fast timestamped contact-sheet, micro-grid, and 16-frame Visual QA strip builder.
 
 Uses ffmpeg for fast frame extraction and Pillow for high-contrast timestamp
-burn-in (avoids macOS Homebrew ffmpeg 8.x missing libfreetype/drawtext).
+burn-in (portable across ffmpeg builds without libfreetype/drawtext).
 
 Modes:
   --mode coarse : Full-fancam scan (0.5 fps, 6x8 tiles, M:SS labels)
@@ -24,9 +24,10 @@ try:
 except ImportError:
     sys.stderr.write(
         "Error: Pillow (PIL) is required to draw timestamped contact sheets.\n"
-        "Run with a Python environment that has Pillow installed, e.g.:\n"
-        "  ~/miniconda3/bin/python3 scripts/make_grid.py ...\n"
-        "Or install Pillow: pip install Pillow\n"
+        "Install it in your active Python environment:\n"
+        "  pip install Pillow\n"
+        "Or run with uv:\n"
+        "  uv run --with pillow python3 scripts/make_grid.py ...\n"
     )
     sys.exit(1)
 
@@ -50,6 +51,8 @@ def load_font(size):
         "/System/Library/Fonts/SFNSMono.ttf",
         "/Library/Fonts/Arial.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ]:
         if os.path.exists(p):
             try:

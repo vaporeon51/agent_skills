@@ -67,16 +67,18 @@ A clip **only passes** if its first `0.0–0.5s` immediately delivers **ALL THRE
 
 ---
 
-## 3. Environment & Toolchain Notes (macOS)
+## 3. Prerequisites & Portable Setup
 
-- **Homebrew `ffmpeg 8.x` gotchas**: Built **without** `libfreetype`/`drawtext`, `subtitles`, or `libwebp`.
-  - Never use ffmpeg `drawtext` — use [`scripts/make_grid.py`](./scripts/make_grid.py) (ffmpeg + Pillow) for timestamped grids.
-  - Never use ffmpeg `-c:v libwebp` — [`scripts/render_clip.py`](./scripts/render_clip.py) automatically routes `--webp` through `gif2webp` and optimizes `--gif` via `gifsicle`.
-- **Python with Pillow**: Set a shell variable to a Python 3 environment that has Pillow installed (e.g., `~/miniconda3/bin/python3` or your default `python3`):
+- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow` (`pip install Pillow`, or run via `uv run --with pillow python3`).
+- **Optional tools** (only needed for `--gif` / `--webp`): `gifsicle` for lossy GIF optimization; `gif2webp` for animated WebP on builds where `ffmpeg` lacks `libwebp`.
+- **Why these scripts work across minimal `ffmpeg` builds**: Many packaged `ffmpeg` builds (e.g., Homebrew or minimal Linux builds) omit `libfreetype`/`drawtext`, `subtitles`, and `libwebp`.
+  - Never rely on ffmpeg `drawtext` — [`scripts/make_grid.py`](./scripts/make_grid.py) uses `ffmpeg` + `Pillow` for portable timestamped grids.
+  - [`scripts/render_clip.py`](./scripts/render_clip.py) routes `--webp` through `gif2webp` when available (falling back to `ffmpeg -c:v libwebp`) and optimizes `--gif` with `gifsicle` if installed.
+- **Shell variables** (use any Python 3 environment that has `Pillow` installed):
   ```bash
-  PY=~/miniconda3/bin/python3
-  SKILL=~/agent_skills/fancam-loop-curator
-  WORK=/tmp/fancam_clip_work && mkdir -p "$WORK"
+  PY="${PY:-python3}"
+  SKILL="<path/to/fancam-loop-curator>"
+  WORK="$(mktemp -d)"
   ```
 
 ---
