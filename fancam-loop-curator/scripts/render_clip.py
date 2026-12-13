@@ -767,7 +767,23 @@ def main():
         help="Output quality preset: 720p (default, CRF 18 max 10M), 1080p (CRF 19 max 12M), 480p (Imgur compact)",
     )
     ap.add_argument("--out-height", type=int, default=None, help="Explicit output height in px (overrides --quality)")
-    ap.add_argument("--speed", type=float, default=1.0, help="Playback speed: 1.0, 0.75, 0.6, 0.5 (default: 1.0)")
+    ap.add_argument(
+        "--min-crop-h",
+        type=int,
+        default=None,
+        help="Hard minimum native pre-scale crop height in px (exits with code 2 if crop height is smaller)",
+    )
+    ap.add_argument(
+        "--strict-res",
+        action="store_true",
+        help="Fail with exit code 2 if digital upscale factor exceeds 1.15x (prevents soft upscaled crops)",
+    )
+    ap.add_argument(
+        "--speed",
+        type=float,
+        default=1.0,
+        help="Playback speed: 1.0 (60fps), 0.75/0.70 (45/42fps), or 0.5 (30fps exact 2:1) (default: 1.0)",
+    )
     ap.add_argument(
         "--minterpolate",
         action="store_true",
@@ -820,6 +836,32 @@ def main():
     crf = args.crf if args.crf is not None else q["crf"]
     maxrate = args.maxrate if args.maxrate is not None else q["maxrate"]
     bufsize = args.bufsize if args.bufsize is not None else q["bufsize"]
+
+    # Native pre-scale crop resolution check (detect soft digital upscaling early)
+    upscale_factor = max(ow / float(cw), oh / float(ch))
+    print(
+        f"Native crop: {cw}x{ch} -> Out: {ow}x{oh} "
+        f"(upscale={upscale_factor:.2f}x, scale={1.0 / upscale_factor:.2f}x)"
+    )
+    if upscale_factor > 1.10:
+        sys.stderr.write(
+            f"WARNING: Digital upscale ({upscale_factor:.2f}x) — source crop {cw}x{ch} is smaller "
+            f"than output {ow}x{oh}; pick a closer 4K source or lower --out-height to avoid soft/low-res output.\n"
+        )
+    if args.min_crop_h is not None and ch < args.min_crop_h:
+        sys.stderr.write(
+            f"ERROR: Native crop height {ch}px is below --min-crop-h {args.min_crop_h}px "
+            f"(crop={cw}x{ch}, out={ow}x{oh}, upscale={upscale_factor:.2f}x). "
+            f"Pick a closer 4K source or widen --crop-h.\n"
+        )
+        sys.exit(2)
+    if args.strict_res and upscale_factor > 1.15:
+        sys.stderr.write(
+            f"ERROR: --strict-res rejected digital upscale ({upscale_factor:.2f}x > 1.15x) — "
+            f"source crop {cw}x{ch} is smaller than output {ow}x{oh}. "
+            f"Pick a closer 4K source or lower --out-height.\n"
+        )
+        sys.exit(2)
 
     # Convert normalized center keyframes (cx, cy) -> top-left crop (x, y) in source pixels
     raw_kfs = parse_keyframes(args.keyframes)

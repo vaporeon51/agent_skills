@@ -31,21 +31,21 @@ Empirical distribution across independent top-ranked clips:
 | **5. Arms-Up / Underarms ("Pits") / Midriff / Waist** | **11%** | 39% | 50% |
 
 ### Playbook A — Butt / Hips / Thighs / Back-View Curves (#1 Primary Hook)
-- **4K Scan Cues**: Walking away across stage in tight denim/leather/hot-pants; 180° turn-around into rear hip sway or bent-over/arched stance; pleated mini-skirt flare on a dip or pivot; hair-whip spin into arched hip-pop + **over-the-shoulder lookback smirk**; tight shorts with clean glute-hem contrast or wet festival skin.
-- **Aspect Ratio & Crop Box**: **`9:16` (`0.56`)** or ultra-narrow **`1:2` (`0.48–0.50`)** to strip dead stage margins so hips/glutes span **75–85%** of frame width.
-  - *With over-shoulder lookback / turn-around*: crown of head (`2–5%` headroom) to mid-thigh — face sharp in top third, glutes centered at `55–75%` height.
-  - *Pure faceless rear walk/bend*: crop top at forehead/nape if needed so neck-to-mid-thigh fills 100% of frame; never show empty ceiling or shoes. Only wins faceless when active glute/thigh sway or skirt-flare fills `>55%` of frame.
-- **Speed**: **`0.50x–0.65x`** native slow-mo (`30–39fps` from 4K60) for walks, bends, skirt flares, and flying hair (`4.5–8.5s`). Use **`0.75x–1.0x`** (`45–60fps`) for rapid multi-beat hip pops where percussive rhythm drives the hook.
+- **4K Scan Cues**: Walking away across stage in tight denim/leather/hot-pants; 180° turn-around into rear hip sway or bent-over/arched stance; pleated mini-skirt flare on a dip or pivot; **3/4 front-rear or rear-3/4 hip-pop bounce** where direct lens-lock smile/lookback and arched lower-back/glute silhouette coexist in one tight frame; hair-whip spin into arched hip-pop + **over-the-shoulder lookback smirk**; tight shorts with clean glute-hem contrast or wet festival skin.
+- **Aspect Ratio & Crop Box**: **`3:4` (`0.75`)**, **`2:3` (`0.67`)**, or **`9:16` (`0.56`)** (or ultra-narrow **`1:2` (`0.48–0.50`)** for pure rear curves). Wider `3:4` / `2:3` often breathes better than skinny `9:16` for wide hips, flared arms, and mid-thigh S-curve framing without pinching elbows or hair fans.
+  - *Simultaneous face + curve density (top-performing standing default)*: Crown of head at **`0–4%` headroom** (raised hands freely exit top border — never zoom out `20%` just to keep fingertips inside frame!) down to **upper-to-mid thigh** (at lowest, just above the knee — **never show shins, calves, or ankles**), `94–99%` vertical fill. Face sharp in top third, shorts/skirt hemline anchored around **`65–82%` from top**.
+  - *Pure faceless rear walk/bend*: Crop top at forehead/nape if needed so neck-to-mid-thigh fills 100% of frame; never show empty ceiling or shoes. Only wins faceless when active glute/thigh sway or skirt-flare fills `>55%` of frame.
+- **Speed**: **`1.00x` (`60fps`)** for high-energy rhythmic hip-pop bounce + direct smile (`3.0–5.5s`); **`0.70x–0.75x` (`42–45fps`)** or exact **`0.50x` (`30fps` 2:1 cadence)** for dramatic spins, skirt flares, and flying hair (`4.5–8.5s`). Never slow-mo static poses.
 
 ### Playbook B — Face, Gaze & Micro-Expressions (#1 Force Multiplier — 78% Presence)
 - **4K Scan Cues**: Direct lens lock-on; downward-chin upward-eye smirk; heavy-lidded parted-lip / "bedroom eyes" tilt + hand tracing face/neck/collarbone; over-the-shoulder lookback mid-turn; ending-fairy heavy breathing + wink + lip-bite/tongue-flick; coy head-tilt melting into radiant open smile.
 - **Aspect Ratio & Crop Box**: Tight bust-up **`2:3`–`3:4` (`0.67–0.75`)** (or `9:16` when bare midriff/collarbone/outfit adds value). Top: tight on crown (grazing hair top); Bottom: mid-chest/corset line or hipbone. Place eyes along the **top `25–30%`** line.
-- **Speed**: **`0.50x–0.65x`** slow-mo for slow blinks, lash drops, lip-bites, and hair-off-face reveals; **`0.80x–1.0x`** (`60fps`) for playful winks, smiles, and snappy `2.5–4.5s` gaze micro-loops (over-slowing a smile turns it vacant/uncanny).
+- **Speed**: **`0.50x` (exact 2:1) or `0.70x–0.75x`** slow-mo for active hair-off-face reveals and deliberate chin-to-profile turns; **`1.00x` (`60fps`)** for playful winks, smiles, and snappy `2.5–4.5s` gaze micro-loops (over-slowing a smile or held pose turns it vacant/frozen).
 
 ### Playbook C — Chest / Cleavage / Décolletage & Bounce
 - **4K Scan Cues**: Slightly elevated front fancams looking down onto off-shoulder/strapless/sweetheart corsets, halters, or summer water-festival tops; forward bends or head-dips rising back up; vertical bounce/jump choreo or arm-raises pulling bustier straps taut; hair-flip/spin reveals whipping hair clear of the neckline; slow 180° walk-past (`front cleavage -> side bust profile -> bare back`).
 - **Aspect Ratio & Crop Box**: **`2:3` to `3:4` (`0.67–0.75`)** for dedicated bust/cleavage clips — wider than 9:16 so shoulders, cleavage depth, and flung hair aren't pinched. Top: tight on crown; Bottom: waist/ribcage (bust/gown focus) or upper-thigh (short corset dress / lean-forward). Use **`9:16`** only when mini-skirt flare + thighs are an equal co-hook (as in the holiday velvet-corset reference set).
-- **Speed**: **`0.50x–0.65x`** slow-mo for forward dips, hair-flip reveals, and bounce-decay hang-time; **`0.80x–1.0x` @ 60fps** for nonstop rhythmic bounce grooves (`4–7s`).
+- **Speed**: **`0.50x` (exact 2:1) or `0.70x–0.75x`** slow-mo for forward dips, hair-flip reveals, and bounce-decay hang-time; **`1.00x` @ 60fps** for nonstop rhythmic bounce grooves (`3.5–7s`).
 
 ### Playbook D — Arms-Up / Underarms ("Pits") / Shoulders / Midriff / Waist
 - **4K Scan Cues**:
@@ -54,14 +54,14 @@ Empirical distribution across independent top-ranked clips:
 - **Aspect Ratio & Crop Box**:
   - *Both-arms-up / hair-tying pits*: **`1:1` square (`1.00`)** or **`4:5` (`0.80`)**, crown to mid-chest — the wider frame keeps **both raised elbows and clean underarms** fully inside the box without zooming out.
   - *Midriff / waist S-curve*: **`2:3` (`0.67`)**, crown to upper-thigh, placing exposed stomach/waistline at `50–65%` vertical height.
-- **Speed**: **`1.0x` @ 60fps** for candid livestream/stage hair-tying (natural tactile motion); **`0.50x–0.65x`** slow-mo for choreo back-arch / hair-flip midriff reveals.
+- **Speed**: **`1.00x` @ 60fps** for candid livestream/stage hair-tying (natural tactile motion); **`0.50x` or `0.70x–0.75x`** slow-mo for active choreo back-arch / hair-flip midriff reveals.
 
 ### Playbook E — Full-Body Curve, Outfit Texture & Floorwork
 - **4K Scan Cues**: High-contrast tactile styling (glossy leather, sequin/velvet micro-mini on dark stage, waist-cutout bodysuit + thigh-high boots, thigh garter straps, wet water-festival fabric); reclining/kneeling floorwork with arched back and leg-lifts; 360° profile strut (`rear -> knee-lift side -> front`); wide-stance bent-forward body-roll; dramatic chiaroscuro rim-lighting or warm lens flares.
 - **Aspect Ratio & Crop Box**:
-  - *Standing silhouette / thigh-high boots*: **`9:16` (`0.56`)**, crown to mid-calf (include boot tops/thighs; still trim shoes/stage floor clutter).
+  - *Standing silhouette / thigh-high boots*: **`3:4`**, **`2:3`**, or **`9:16`**, crown (`0–4%` headroom) to upper-to-mid thigh by default; extend down to mid-calf **only** when thigh-high boots or leg-kicks are explicitly the primary focal point (still trim shoes/stage floor clutter).
   - *Reclining / diagonal floorwork*: **`1:1` (`1.00`)** (or tight vertical `9:16` if shot close) — never leave 40% empty ceiling above a floor pose.
-- **Speed**: **`0.50x–0.70x`** slow-mo for struts, S-curve arches, and floor rolls; **`0.80x–1.0x` @ 60fps** for energetic bodysuit hip-sways and walk-toward-camera strides.
+- **Speed**: **`0.50x` or `0.70x–0.75x`** slow-mo for active struts, S-curve arches, and floor rolls; **`1.00x` @ 60fps** for energetic bodysuit hip-sways and walk-toward-camera strides.
 
 ---
 
@@ -93,39 +93,42 @@ Score every candidate `3.5–9.0s` window before downloading 4K slices.
 - **Legs / Walk-Toward-Camera Stride (`0–35`)**: Rhythmic forward stride in mini-skirt/shorts/boots with simultaneous bounce + thigh crossover + trailing coat/jacket + direct eye contact.
 
 ### B. Kinetic & Loop-Craft Score (`0–25 pts`)
-- **`+8`**: Passes the **0.5-Second Scroll-Stopper Test** (Frames 1–3 show unobstructed focal silhouette + motion already in flight OR charged eye contact + `>=65%` tight subject fill).
-- **`+7`**: Tight duration matched to archetype (`3.5–5.5s` snappy single-beat OR `5.5–9.0s` slow-mo / closed-arc combo) with **zero dead transitional frames**.
+- **`+8`**: Passes the **0.5-Second Scroll-Stopper Test** (Frames 1–3 show unobstructed focal silhouette + motion already in flight OR charged eye contact + ruthless `94–99%` standing fill).
+- **`+7`**: Tight duration matched to archetype (`3.0–5.5s` snappy single-beat OR `5.5–9.0s` slow-mo / closed-arc combo) with **zero dead transitional frames**.
 - **`+5`**: Addictive loop seam (pose-match turnaround, periodic phase match, or clean `0.35–0.60s` post-climax settlement hold).
-- **`+5`**: Optimal speed/FPS choice (60fps realtime for bounce/stride/smiles; smooth `0.50x–0.75x` native slow-mo for turns/whips/arches).
+- **`+5`**: Optimal speed/FPS cadence (60fps `1.00x` realtime for bounce/stride/smiles; clean `0.70x–0.75x` or exact `0.50x` 2:1 native slow-mo strictly on active physics — never static holds).
 
 ### C. Framing, Outfit & Visual Polish (`0–20 pts`)
-- **`+7`**: Focal-zone-adapted portrait/square crop (`9:16`/`1:2`, `2:3`/`3:4`/`4:5`, or `1:1`) filling `>=70%` of frame height; `2–6%` headroom; **zero joint chops** (never slice knees, elbows, wrists, ankles, or chin); **dynamic gimbal centering** keeping the torso centerline inside the middle **`35%–65%` horizontal band** across all frames (`F01–F16`).
+- **`+7`**: Focal-zone-adapted portrait/square crop (`3:4`/`2:3`/`9:16`/`1:2`, `4:5`, or `1:1`) with ruthless standing **head-to-mid-thigh framing** (`0–4%` headroom, raised hands freely exiting top, bottom cut at upper-to-mid thigh — never showing shins/calves/ankles unless boots/leg-kicks are the hook, `94–99%` vertical fill); **zero joint chops** (never slice knees, elbows, wrists, ankles, or chin); **dynamic gimbal centering** keeping the torso centerline inside the middle **`35%–65%` horizontal band** across all frames (`F01–F16`).
 - **`+5`**: Outfit texture/skin contrast & clean stage lighting (clear subject-to-backdrop separation; no washout or dark shadow burying the face).
-- **`+5`**: **100% solo isolation** (zero co-member cutting across silhouette; **hard avoid** male dancers in foreground).
-- **`+3`**: Crisp 4K-downsampled sharpness & healthy bitrate (`>=2.0 Mbps` at 480p, `>=5–10 Mbps` at 720p/1080p).
+- **`+5`**: **Tight dominant solo focus** (zero foreground co-member/male dancer splitting attention; remember **tightness beats empty stage** — never zoom out 20% chasing empty margins at the expense of subject scale or sharpness).
+- **`+3`**: **True native 4K-downsampled sharpness** (`upscale <= 1.10x`; reject soft distant fixed-tripod upscales via `--strict-res` / `--min-crop-h`) & healthy bitrate (`>=2.0 Mbps` at 480p, `>=5–10 Mbps` at 720p/1080p).
 
 ### D. Connection & Physics Multiplier (`0–15 pts`)
 - **`+10`**: Direct camera eye contact, over-the-shoulder lookback, or intentional flirty performance energy.
 - **`+5`**: Secondary motion physics — hair-whip fan, pleated/velvet skirt flare, coat/ribbon billow amplifying the primary beat.
 
 ### E. Hard Penalty Deductions (Subtract Immediately)
-- **`-30`**: Frozen / near-still pose with no facial micro-beat ("glorified JPEG").
+- **`-30`**: Frozen / near-still pose with no facial micro-beat ("glorified JPEG"), OR applying slow-mo to an already-held static pose.
 - **`-25`**: Burned-in subtitles, YouTube titles, channel watermarks, or promotional text.
 - **`-25`**: Arms, elbows, mic, or hair blob blocking face or primary focal zone for `>25%` of frames.
 - **`-20`**: Male backup dancer or cropped co-member intruding in foreground / splitting focus.
 - **`-20`**: **Off-center / static-crop edge-hugging** — torso pushed outside the `35%–65%` horizontal center band with `>30%` empty stage opposite (automatic Visual QA fail; fix with `--auto-track`).
+- **`-15`**: **Loose standing crop or soft digital upscale** — excessive `>10%` headroom, unnecessary shins/calves/ankles showing on non-boot hooks, or `upscale > 1.15x` from a distant tripod source.
 - **`-15`**: Abrupt cut *before* peak payoff settles, OR bloated `>10–15s` duration padded with filler steps.
 
 ---
 
 ## 5. Slow-Motion Taste Matrix & Loop-Seam Mechanics
 
+> **Empirical Slow-Mo Rules**: (1) **Zero static holds in slow-mo** — reserve slow-mo strictly for active physics (spins, hair fans, skirt flares, body rolls, forward dips, bounce decay). (2) **Clean cadences beat uneven pulldown** — prefer **`1.00x` (60fps)**, **`0.70x–0.75x` (42–45fps)**, or exact **`0.50x` (30fps, clean 2:1 cadence)** over uneven `0.55x–0.60x` (`33–36fps`) pulldown, which judders noticeably inside 60fps playback/compilations.
+
 | Speed (from 4K60) | Native Output FPS | When It WINS | When It FAILS |
 |---|---:|---|---|
-| **`1.00x` Real-Time** | **60 fps** | Rhythmic chest/hip bounce, walk-toward-camera strides, playful winks/smiles, percussive hits, candid hair-tying. | Ultra-brief 0.5s hair-whips or turns that flash by too fast to savor. |
-| **`0.75x` Gentle Slow-Mo** | **45 fps** | Continuous multi-beat choreography phrases where you want silkiness without killing bounce or groove. | Rapid comedic/playful facial expressions. |
-| **`0.60x` Dreamy Default** | **36 fps** | **Best all-around slow-mo**: 180° turns, hair fans, velvet/pleated skirt billows, S-curve arches, lash-drop/chin-lift micro-expressions, stage lens flares. | Fast rhythmic bounce where musical groove is the main hook. |
-| **`0.50x` Heavy Slow-Mo** | **30 fps** | Dramatic crouch-to-rise reveals, intense forward-dip cleavage bounce decay, slow back-view walks, wet hair tosses. | Low-motion scenes (freezes into a slideshow). |
+| **`1.00x` Real-Time** | **60 fps** | Rhythmic hip/chest bounce, 3/4 face+curve grooves, walk-toward-camera strides, playful winks/smiles, percussive hits, candid hair-tying. | Ultra-brief 0.5s hair-whips or turns that flash by too fast to savor. |
+| **`0.70x–0.75x` Clean Gentle Slow-Mo** | **42–45 fps** | **Preferred gentle slow-mo**: Continuous multi-beat choreography phrases, turnarounds, and hair/skirt sweeps wanting silkiness without killing groove or causing heavy pulldown judder. | Rapid comedic/playful facial expressions or already-held poses. |
+| **`0.50x` Exact 2:1 Heavy Slow-Mo** | **30 fps** | **Preferred dramatic slow-mo (clean 2:1 cadence on 60Hz/60fps)**: Dramatic spins, crouch-to-rise reveals, intense forward-dip bounce decay, flared skirt billows, wet hair tosses, S-curve arches. | Low-motion or static held poses (freezes into a slideshow). |
+| **`0.55x–0.60x` Uneven Pulldown** *(avoid)* | `33–36 fps` | Only tolerable as a standalone silent loop when `0.50x` feels too heavy and `0.70x` feels too fast. | Inside 60fps timelines/compilations (uneven frame-duplication judder) or on slow/static holds. |
 | **`<0.40x` (FORBIDDEN)** | `<24 fps` | **Never use** — crosses the sluggishness floor; feels syrupy/choppy and exposes optical-flow artifacts if interpolated. | Always. |
 
 ### Exact Cut-Timing & The 3 Most Addictive Loop Seams
@@ -144,7 +147,7 @@ Score every candidate `3.5–9.0s` window before downloading 4K slices.
 All 10 clips came from the same slightly-elevated 4K60 vertical/cropped holiday velvet-corset stage fancam (`480x854`, 60fps, silent, `1.9–4.4 Mbps`). Why the set hit — and why the **7.8s closed-arc winner beat its 14–20s bloated siblings**:
 - **Why the whole fancam works**: Slightly elevated camera angle + off-shoulder white-fur-trimmed velvet push-up corset turns every bounce, lean, and arm raise into simultaneous cleavage depth, waist cinch, and flared mini-skirt physics.
 - **`#1 WINNER — 7.8s Closed-Arc Turnaround` (`7.78s`, 5 up — beat its 14s sibling!)**: Half the length of the 14s chorus dump, **100% solo isolation** against a clean purple/blue gradient, tight crown-to-mid-thigh crop (`~3%` headroom), and a **textbook 3-act closed-arc reveal**: front smile/cleavage -> 180° pivot into 3/4 back hip-sway holding the flared skirt -> whip back to front with long dark hair suspended horizontally + radiant smile + cleavage bounce, looping cleanly back to Frame 1.
-- **`Bloated 14s Chorus Sibling` (`14.07s`, 3 up, 227 reacts)**: Triple-hook chorus phrase (wide raised arms lifting bust + tilted-head half-lidded smiles + rhythmic skirt flare + warm lens flare), **but** 2x longer than optimal and backup dancer legs sit behind her right shoulder. *Better cut*: extract the tight `6.8s` peak (`4.10s` source at `0.60x`) with smoothstep tracking to crop out the backup dancer completely.
+- **`Bloated 14s Chorus Sibling` (`14.07s`, 3 up, 227 reacts)**: Triple-hook chorus phrase (wide raised arms lifting bust + tilted-head half-lidded smiles + rhythmic skirt flare + warm lens flare), **but** 2x longer than optimal and backup dancer legs sit behind her right shoulder. *Better cut*: extract the tight `5.5s` peak (`4.10s` source at `0.75x`) with `--auto-track` to crop out the backup dancer completely.
 - **`10s Jump-Bounce Sibling` (`10.20s`, 3 up)**: Explosive double-arm V-raise jump/bounce opening, slightly diluted by length and mic crossing chest near the end.
 - **`18s Co-Member-Crowded Sibling` (`17.95s`, 3 up)**: Overlong + a co-member cropped awkwardly beside her for 75% of frames.
 - **`SET LOSERS — Crowded 12s Siblings` (`11.77s`, 0 up & `12.47s`, 0 up)**: Identical performer, outfit, and technical specs, killed by **other members/dancers crowding 30–40% of the frame**, cluttering silhouette and splitting attention.
