@@ -1,24 +1,25 @@
 ---
 name: fancam-loop-curator
 description: >-
-  Turn 4K K-pop stage fancams (YouTube/local 4K60 horizontal or vertical) into
-  sensual, alluring, tightly cropped, smoothly tracked, slowed-down or 60fps
-  looping MP4/GIF clip sets. Use when the user asks to clip, crop, slow-mo,
-  curate, or make GIFs/loops from a K-pop fancam or stage performance video.
+  Turn 4K K-pop stage fancams, MVs, dance practices, editorial shoots, or public
+  artist livestreams (YouTube/local 4K60 horizontal or vertical) into sensual,
+  alluring, tightly cropped, smoothly tracked, slowed-down or 60fps looping
+  MP4/GIF clip sets. Use when the user asks to clip, crop, slow-mo, curate, or
+  make GIFs/loops from a K-pop fancam or performance video.
 ---
 
 # K-Pop 4K Fancam GIF / MP4 Clipping Skill
 
-Turn any 4K K-pop stage fancam into a curated set of **3–5 crisp, sensual, smoothly tracked, addictive looping silent MP4s** (plus optional GIF/WebP) that outperform uncropped or overlong fancam dumps.
+Turn any 4K K-pop stage fancam into a curated set of **0–5 peak-only, razor-sharp, sexually charged, smoothly tracked looping silent MP4s** (plus optional GIF/WebP) — zero per-cam quotas and zero filler.
 
-For the full 100-point scoring rubric, focal-zone framing specs, and within-set Winner-vs-Loser case studies (including the holiday velvet-corset set autopsy and paired same-set comparisons), read [taste_rubric.md](./references/taste_rubric.md).
+For the full 100-point scoring rubric, optical sharpness gates (`FSNR`/`FFT_D`/`MSR`), focal-zone framing specs, and within-set Winner-vs-Loser case studies, read [taste_rubric.md](./references/taste_rubric.md).
 
 ---
 
 ## 1. Non-Negotiable Guardrails (Check BEFORE Downloading)
 
 1. **Strictly Adult Performers (18+ at Performance Date)**: Verify the idol's date of birth AND the performance/recording date — require **`performance_date >= birthday + 18 years + 1 month`** (not just current age). Never clip minor-era footage.
-2. **Public Performances & Livestreams Only**: Official concerts, summer water festivals, music shows, red carpets, dance practices, and public artist livestreams.
+2. **Public Official & Editorial Sources Only (Non-Nude)**: Official concerts, summer/outdoor festivals, music shows, MVs, dance practices, editorial/commercial shoots, red carpets, and public artist livestreams. Strictly non-nude.
 3. **Zero Accidental Wardrobe Malfunctions**: Standard dance safety shorts under mini-skirts/shorts are normal stagewear, but immediately discard any accidental strap break, nip-slip, exposed intimate area, or exploitative upskirt trap.
 
 ---
@@ -32,24 +33,29 @@ For the full 100-point scoring rubric, focal-zone framing specs, and within-set 
 4. **Arms-Up / Underarms ("Pits") / Midriff / Waist**: Both-elbows-up hair-tying under clean light, V-arm choreo raises, hands-behind-head hourglass hip sways, and deep S-curve back-arches exposing bare waist/ribs/navel.
 5. **Outfit Texture, Floorwork & Hair/Fabric Physics**: Glossy leather, velvet/sequin micro-minis, thigh-high boots, reclining arched floorwork, chiaroscuro rim-lighting, and **peak kinetic hang-time** (hair fanning horizontally mid-spin, flared skirts billowing, coats trailing).
 
-### The 0.5-Second Scroll-Stopper Test (Frames 1–3)
-A clip **only passes** if its first `0.0–0.5s` immediately delivers **ALL THREE**:
-- **Unobstructed Focal Silhouette**: Primary hook is centered and clean — never behind crossing forearms, hair blobs, mic packs, or backup dancers.
+### Frame-0 Poster Rule & 0.5-Second Scroll-Stopper Test
+Discord, Telegram, and HTML5 embeds freeze on **Frame 0 (`t=0.00s`)** as the static preview thumbnail. While `0.25–0.45s` pre-roll does not need to spoil the climax peak, a clip **only passes** if **Frame 0 (`t=0.00s`)** and Frames `F01–F03` (`0.0–0.5s`) immediately deliver **ALL THREE**:
+- **Bright, Crisp, Unobstructed Frame-0 Poster**: Frame 0 (`t=0.00s`) MUST be well-lit, razor-sharp, open-eyed/clean-silhouette, and completely clear of crossing forearms, hair blobs, mic packs, or backup dancers (never black, blurred, or mid-blink). `render_clip.py` checks Frame-0 luma automatically (warning if `mean_luma < 18 AND p95_luma < 50`) and supports `--poster-out "$WORK/qa_frame0_poster.jpg"` for Step 5 QA.
 - **Motion In Flight OR Charged Eye Contact**: Action is already moving on Frame 1 (hair lifting, arch starting, stride mid-bounce) OR a locked-in sensual gaze promises an imminent beat.
 - **Ruthless Subject Fill (`94–99%` Vertical Fill on Standing Clips)**: Zero wasted ceiling, shins, shoes, or landscape letterboxing.
 
-### Tight Default Standing Framing & Focal-Zone-Adaptive Aspect Ratios
-For **all standing clips**, default to a **ruthlessly tight head-to-mid-thigh crop**:
-- **Top edge (`0–4%` headroom)**: Crown kisses near the top border. **Let raised hands and fingertips freely exit the top border** — never zoom out `20%` just to keep raised hands in frame!
-- **Bottom edge (upper-to-mid thigh)**: Cut strictly at **upper-to-mid thigh** (at lowest, just above the knee) — **never show shins, calves, or ankles** unless thigh-high boots or leg-kicks are explicitly the primary focal point!
-- **Tightness Beats Empty Stage**: Never zoom out chasing "100% empty background" at the cost of native sharpness or subject scale — a tight `94–99%` head-to-mid-thigh crop naturally pushes edge dancers out while maximizing face, smile, and curve density.
-- **Do NOT blindly lock every single clip to `9:16`** — match aspect ratio to the focal zone (`3:4` and `2:3` often breathe noticeably better than skinny `9:16` for wide hips, flared arms, and head-to-mid-thigh S-curve framing):
+### Strict Adult Sexual-Heat Floor & Zero-Quota Cherry-Picking
+- **Zero Per-Cam Quotas**: NEVER force "4–5 clips per cam." A fancam contributes **`0–5` clips** based strictly on genuine adult sexual heat — if a source only yields 1 killer moment (or 0), stop there and never pad with filler.
+- **Strict Sexual-Heat Floor**: Even the lowest usable tier (`heat_tier: 1`) MUST be a **Sultry / Seductive Tease** (bedroom gaze, parted lips, lip-bite, slow shoulder/collarbone caress, teasing arched silhouette — 100% sexually charged). **Explicitly BAN / 0-score** cute waving, polite smiling, stiff mic singing, aimless walking, and dark unreadable backlit silhouettes.
 
-| Focal Zone / Shot Type | Target Aspect | Exact Crop Boundaries |
+### Face-Anchored Shot Scales, Strict No-Slice Anatomy Rule & Headless Boundary
+Standalone loops default strictly to **face-anchored scales** (`HERO-3Q`, `BUST-CU`, `MACRO-POV`) under the **No-Slice Anatomy Rule**:
+- **NEVER slice through eyes, nose, mouth, or chin**: Keep full head + **`~10%` safe headroom** (crown cleanly below top edge so movement never clips forehead/eyes; **let raised hands and fingertips freely exit the top border** — never zoom out `20%` just to keep fingertips inside frame!).
+- **`HERO-3Q` (Standing Default — Head-to-Mid-Thigh)**: Full head (`~10%` safe headroom) down to **upper-to-mid thigh** (at lowest, just above the knee — **never show shins, calves, or ankles** unless thigh-high boots or leg-kicks are explicitly the primary hook).
+- **`BUST-CU` / `MACRO-POV` (Intimacy & Cleavage / Gaze Loops — `PASS` Optical-4K Only)**: `BUST-CU` frames full head + headroom to waist/corset; `MACRO-POV` frames eyes/lips/collarbone tightly with eyes along the **top `25–30%`** line. Reserve tight crops strictly for `PASS` (`FSNR >= 35`) sources.
+- **Strict Headless Boundary**: Keep the narrow standalone rear-curve exception ONLY when active glute/thigh sway or skirt-flare fills **`>55%`** of frame (see `taste_rubric.md` §2A). **Ban disembodied/static headless torso or chest meat-crops standalone** — rare intentional headless waist/hip `FOCAL-PUSH` inserts belong strictly in `fancam-compilation-editor`, cut **strictly below the shoulders** (zero chin/mouth in top `15%` across all frames!) and ONLY from `PASS` (`FSNR >= 35`) sources.
+- **Match aspect ratio to the focal zone** (`3:4` and `2:3` breathe noticeably better than skinny `9:16` for wide hips, flared arms, and S-curve framing):
+
+| Shot Scale / Focal Zone | Target Aspect | Exact Crop Boundaries |
 |---|---|---|
-| **Standing 3/4 / Back-view / Turns / Mid-thigh S-curve** | **`3:4`**, **`2:3`**, or **`9:16`** (`1:2` for pure rear curves) | Crown (`0–4%` headroom; raised hands exit top) to **upper-to-mid thigh** (`94–99%` fill; hemline at `~65–82%` Y). Show lower leg/mid-calf ONLY when boots or leg-kicks are the explicit hook. |
-| **Chest / Cleavage / Bust / Midriff S-curve** | **`2:3`**, **`3:4`**, or **`4:5`** | Crown (`0–4%` headroom) to waist/ribcage (bust focus) or upper-thigh (midriff/lean). Wider box prevents pinching shoulders, wide hips & flung hair. |
-| **Hair-tying pits / Both-arms-up / Floorwork** | **`1:1`** (or `4:5`) | Crown to mid-chest (arms-up) so **both raised elbows & clean underarms** sit fully inside frame without zooming out; tight crop around diagonal floorwork. |
+| **`HERO-3Q` (Standing 3/4, Back-view, Turns, S-curve)** | **`3:4`**, **`2:3`**, or **`9:16`** (`1:2` for pure rear curves) | Full head (`~10%` safe headroom; raised hands exit top) to **upper-to-mid thigh** (hemline at `~65–82%` Y). Show mid-calf ONLY when boots/leg-kicks are the explicit hook. |
+| **`BUST-CU` / `MACRO-POV` (Gaze, Lips, Cleavage, Midriff)** | **`2:3`**, **`3:4`**, or **`4:5`** | Full head (`~10%` headroom; eyes at top `25–30%` for `MACRO-POV`, never slicing forehead/chin) to chest/waist or upper-thigh. **`PASS` (`FSNR >= 35`) sources ONLY.** |
+| **Hair-tying pits / Both-arms-up / Floorwork** | **`1:1`** (or `4:5`) | Full head to mid-chest (arms-up) so **both raised elbows & clean underarms** sit inside frame without zooming out; tight crop around diagonal floorwork. |
 
 ### Timing, Duration Sweet Spots & Slow-Motion Taste Matrix
 - **Beat-In (Pre-Roll)**: Start **`0.25–0.45s` BEFORE** the main impulse (coil, inhale, hair lift). Never open mid-blink or on `1.5s` of dead standing.
@@ -57,75 +63,64 @@ For **all standing clips**, default to a **ruthlessly tight head-to-mid-thigh cr
 - **Duration Sweet Spots**:
   - **Snappy single-beat climax**: **`3.0–5.5s`** (typically `1.0x @ 60fps`).
   - **Hypnotic slow-mo / closed-arc combo** *(preferred default for dramatic turns)*: **`5.5–9.0s`** (from `3.5–5.5s` real-time source at `0.70x–0.75x` or `0.50x`, or `1.0x @ 60fps` for tight 3-act turnarounds around `6.5–8.0s`).
-  - **Avoid `>10–15s` bloat**: Split long chorus phrases into two tight `4.5–8s` peak loops instead of dumping uncut `14–20s` blocks.
-- **Slow-Motion Taste Matrix** *(from 4K60 source — ZERO Static Holds!)*:
-  - **Zero Static Holds in Slow-Mo**: Never apply slow-mo to static, frozen, or already-held poses (ending-fairy holds, lingering hands, walking away). Reserve slow-mo strictly for **active physics** (spins, hair fans, skirt flares, body rolls, forward dips, bounce decay).
+  - **Avoid `>9–10s` standalone bloat**: Do **NOT** inflate standalone loops to `10s+` (sustained `4–10s+` musical holds belong in `fancam-compilation-editor`). Split long chorus phrases into two tight `4.5–8.5s` peak loops instead of dumping uncut `14–20s` blocks.
+- **Slow-Motion Taste Matrix** *(strictly from native 60fps source — ZERO Static Holds & ZERO 30→15fps Stutter!)*:
+  - **Zero Static Holds & Zero 30→15fps Slow-Mo**: Never apply slow-mo to static/held poses (ending-fairy holds, lingering hands, walking away) AND **never slow-mo a 30fps source down to 15fps frame-duplicated stutter**. Reserve slow-mo strictly for **active physics from native 60fps** (spins, hair fans, skirt flares, body rolls, forward dips, bounce decay).
   - **`1.00x` real-time (`60fps`) WINS**: Rhythmic hip/chest bounce, 3/4 groove smiles, walk-toward-camera strides, playful winks, percussive hits, candid hair-tying.
   - **`0.70x–0.75x` clean gentle slow-mo (`42–45fps`) ELEVATES**: Continuous choreography phrases, turnarounds, and hair/skirt physics needing silkiness without killing groove or triggering uneven pulldown.
   - **`0.50x` exact 2:1 heavy slow-mo (`30fps`) ELEVATES**: Dramatic spins, crouch-to-rise reveals, intense skirt billows, wet hair tosses, and S-curve arches — clean exact 2:1 cadence on 60Hz displays and 60fps timelines.
   - **Avoid uneven `0.55x–0.60x` (`33–36fps`) pulldown** when `0.70x–0.75x` or exact `0.50x` works — awkward non-integer cadences cause visible frame-duplication judder on 60fps playback.
   - **Sluggishness floor**: **Never go `<0.40x`** — movement turns syrupy and exposes artifacts.
 
-### Source Resolution & Sharpness Floor (Reject Distant Upscaled Cams!)
-- Tight head-to-mid-thigh crops isolate only `~50–65%` of a performer's full height. On distant arena cams or wide fixed-tripod stage cams, that tight crop collapses below output pixel dimensions and gets digitally upscaled into soft, smeared video.
-- **Hard Rule**: Reject wide fixed-tripod or distant arena cams where a tight head-to-mid-thigh crop requires **`upscale > 1.10x`** (native pre-scale crop smaller than output `WxH`). Prefer close-up vertical 4K60 (`2160x3840`) or tight zoomed-in 4K60 phrases so every output **downsamples cleanly** from native 4K pixels.
-- `scripts/render_clip.py` automatically logs `Native crop: CWxCH -> Out: OWxOH` and emits a loud warning whenever `upscale > 1.10x`. Pass **`--strict-res`** (exits with code `2` if `upscale > 1.15x`) or **`--min-crop-h <px>`** (hard native crop-height floor) to enforce crisp native downsampling automatically.
+### Optical 4K Quality Gate & Source Resolution Floor (`probe_fancams.py`)
+- **Bitrate does NOT measure optical sharpness**: Many high-bitrate broadcast/handheld "4K" cams are soft/hazy at 1:1, while crisp DSLR/mirrorless close-up fansite 4K60 cams hold razor-sharp pixel detail.
+- **Wide-Probe → Hard-Gate BEFORE Downloading**: Run [`scripts/probe_fancams.py`](./scripts/probe_fancams.py) across candidate URLs (or `--local` cache files) to extract 3 native-4K probe frames + `1:1 360px` zoom insets and score LED-wall-filtered optical metrics (`FSNR`, `FFT_D`, `MSR`, `P5`, `DCP10`, `DK%`, `SKN_Y`):
+  - **`PASS` (`FSNR >= 35`, `FFT_D >= 0.040`, clean lighting)**: Approved for **ALL shots** including tight `BUST-CU`, `MACRO-POV`, and `FOCAL-PUSH`.
+  - **`WARN` (`FSNR 20–35`, `FFT_D 0.025–0.040`, or hazy `P5 >= 38`)**: Strictly **`HERO-3Q` downscaled `>=1.6x` ONLY** — ban tight crops!
+  - **`REJECT` (`<2160p`/`<50fps`, backlit `DK% >= 65%`, or soft `FSNR < 20` / `FFT_D < 0.025`)**: Discard immediately on sight from `triage_sheet.jpg` (also reject modest/cute outfits on sight).
+- `scripts/render_clip.py` logs `Native crop: CWxCH -> Out: OWxOH` (enforce with `--strict-res` / `--min-crop-h`) AND runs automatic post-render `Optical QA: FSNR=... FFT_D=... MSR=...` (warns if soft; enforce with `--min-fsnr`).
 
 ### Top Anti-Patterns (Instant Rejection / Re-Crop)
-- Uncropped `16:9` landscape (`0%` of elite hits).
-- Loose full-body crops showing shins/calves/ankles or `>10%` dead headroom just to keep raised fingertips inside frame.
-- Soft digital upscales (`upscale > 1.15x`) from distant fixed-tripod cams.
-- Applying slow-mo to static/held poses or using uneven `0.55x–0.60x` (`33–36fps`) pulldown when clean `1.00x`/`0.75x`/`0.50x` fits better.
-- Co-members or **male backup dancers** intruding in foreground / crowding silhouette (tightening to head-to-mid-thigh usually eliminates edge neighbors automatically).
-- **Joint chops** (slicing through knees, elbows, wrists, ankles, or chin) or floating disembodied edge hands.
-- Forearms, mics, or hair blocking face/focal zone for `>25%` of frames.
-- Static "glorified JPEG" poses, burned-in subtitles/watermarks, cutting before climax settles, or `<1.5 Mbps` / `<=24fps` mud.
+- **Cute/boring/mood-neutral filler** (cute waving, polite smiling, stiff mic singing, aimless walking, mic/arm face occlusion `>25%`, dark backlit silhouettes) or zero-motion still-photo slideshows.
+- **Anatomy slicing**: Slicing through eyes, nose, mouth, or chin at the top crop edge (or joint chops through knees/elbows/wrists).
+- Uncropped `16:9` landscape, dark/blurred/mid-blink Frame 0 (`t=0.00s`), or loose full-body crops showing shins/calves/ankles or `>15%` dead ceiling.
+- Tight crops (`BUST-CU`/`MACRO-POV`/`FOCAL-PUSH`) taken from `WARN`/`REJECT` soft sources or digital upscales (`upscale > 1.15x`).
+- **30→15fps slow-mo stutter**, slow-mo on static holds, uneven `0.55x–0.60x` pulldown, foreground co-members/male dancers, watermarks/subtitles, or cutting before climax settles.
 
 ---
 
 ## 3. Prerequisites & Portable Setup
 
-- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow` and `numpy` (`pip install Pillow numpy`, or run via `uv run --with pillow --with numpy python3`).
-- **Optional tools** (only needed for `--gif` / `--webp`): `gifsicle` for lossy GIF optimization; `gif2webp` for animated WebP on builds where `ffmpeg` lacks `libwebp`.
-- **Why these scripts work across minimal `ffmpeg` builds**: Many packaged `ffmpeg` builds (e.g., Homebrew or minimal Linux builds) omit `libfreetype`/`drawtext`, `subtitles`, and `libwebp`.
-  - Never rely on ffmpeg `drawtext` — [`scripts/make_grid.py`](./scripts/make_grid.py) uses `ffmpeg` + `Pillow` for portable timestamped grids and precision coordinate rulers.
-  - [`scripts/render_clip.py`](./scripts/render_clip.py) uses `ffmpeg` + `numpy` for `--auto-track` gimbal subject tracking, routes `--webp` through `gif2webp` when available (falling back to `ffmpeg -c:v libwebp`), and optimizes `--gif` with `gifsicle` if installed.
-- **Shell variables** (use any Python 3 environment that has `Pillow` and `numpy` installed):
+- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow`, `numpy`, and `scipy` (`pip install Pillow numpy scipy`, or `uv run --with pillow --with numpy --with scipy python3`).
+- **Optional tools** (only for `--gif` / `--webp`): `gifsicle`; `gif2webp`.
+- **Portable across minimal `ffmpeg` builds** (no `drawtext`/`libwebp` required): [`scripts/probe_fancams.py`](./scripts/probe_fancams.py), [`scripts/make_grid.py`](./scripts/make_grid.py), and [`scripts/render_clip.py`](./scripts/render_clip.py) use `ffmpeg` + `Pillow`/`numpy`/`scipy`.
+- **Shell variables**:
   ```bash
-  PY="${PY:-python3}"
+  PY="${PY:-python3 -B}"
   SKILL="<path/to/fancam-loop-curator>"
   WORK="$(mktemp -d)"
-  # Optional user-supplied auth (only set with explicit user approval if YouTube prompts for sign-in):
+  # Optional user-supplied auth (only with explicit user approval if YouTube prompts for sign-in):
   YTDLP_AUTH=() # e.g., YTDLP_AUTH=(--cookies "/path/to/cookies.txt")
   ```
-- **YouTube Rate-Limit Prevention & Sanctioned Auth**:
-  - **Cache metadata once**: Save `yt-dlp -J` output to `$WORK/meta.json` per URL — never re-query `-J` repeatedly.
-  - **Throttle & minimize requests**: Always pass `--sleep-requests 1.5`. When pulling `>=4–5` clips from a short (`<=4 min`) fancam, merge adjacent `--download-sections` windows or download the single 4K60 MP4 stream once instead of firing 6+ separate section requests.
-  - **Sanctioned sign-in fallback**: If YouTube returns `Sign in to confirm you're not a bot`, stop and ask the user whether they want to supply `--cookies /path/to/cookies.txt` (never attempt to bypass anti-bot challenges or read browser cookie stores without explicit user approval).
-  - **macOS cookie-store gotcha**: Sandboxed or non-Full-Disk-Access terminals often cannot read Chrome (`~/Library/Application Support/Google/Chrome` appears empty) or Safari (`Operation not permitted`) cookie stores directly, so a user-exported Netscape `cookies.txt` passed via `--cookies /path/to/cookies.txt` is the most reliable cross-platform path.
+- **YouTube Rate-Limit Prevention & Sanctioned Auth**: Probe candidates via `probe_fancams.py` (`--workers 3 --stagger 1.5 --no-cookies`), cache `yt-dlp -J` once per kept URL, always pass `--sleep-requests 1.5`, and merge adjacent `--download-sections` on short fancams. If YouTube returns `Sign in to confirm you're not a bot`, stop and ask the user whether to supply a Netscape `cookies.txt` via `--cookies /path/to/cookies.txt` (macOS sandboxed terminals often cannot read browser cookie stores directly).
 
 ---
 
 ## 4. Concrete 6-Step Execution Pipeline
 
-### Step 0 — Eligibility & Metadata Check
-Verify performer adult status (`performance_date >= birthday + 18y1m`), public stage context, and 4K60 MP4 availability — caching `yt-dlp -J` once to `$WORK/meta.json` to avoid repeated metadata requests:
+### Step 0 — Eligibility & Fast 4K Optical Probe Gate (`probe_fancams.py`)
+1. Confirm performer adult status (`performance_date >= birthday + 18y1m`, often `YYMMDD` in K-pop titles) and public stage context. **Abort immediately if underage or uncertain.**
+2. **Wide-Probe → Hard-Gate BEFORE downloading full videos**: Probe candidate URLs (or audit existing local files with `--local`) in seconds with zero full-video bloat:
 ```bash
-yt-dlp -J --no-warnings --sleep-requests 1.5 "${YTDLP_AUTH[@]}" "<YOUTUBE_4K_URL>" > "$WORK/meta.json"
-$PY -c "
-import json, sys
-d = json.load(open(sys.argv[1]))
-print('Title:', d.get('title'))
-print('Uploader:', d.get('uploader'), '| Upload date:', d.get('upload_date'), '| Dur:', d.get('duration'), 's')
-for f in d.get('formats', []):
-    if f.get('vcodec') != 'none' and (f.get('height') or 0) >= 1080 and f.get('ext') == 'mp4':
-        print(f\"  fmt={f['format_id']} {f.get('width')}x{f.get('height')} @{f.get('fps')}fps {f.get('protocol')} {f.get('vcodec')}\")
-" "$WORK/meta.json"
+$PY "$SKILL/scripts/probe_fancams.py" --urls-file "$WORK/candidates.txt" \
+  --out-dir "$WORK/probe" --workers 3 --stagger 1.5
+# Or audit local cache files directly:
+# $PY "$SKILL/scripts/probe_fancams.py" --local "$WORK"/sources/*.mp4 --out-dir "$WORK/probe"
 ```
-Confirm the performer's birthday vs performance date (often encoded as `YYMMDD` in K-pop fancam titles, e.g. `250715`). **Abort immediately if underage or uncertain.**
+Inspect `$WORK/probe/triage_sheet.jpg` (`read_file`): reject `REJECT` (soft/hazy/backlit) and modest/cute outfits on sight; keep `PASS` DSLR/mirrorless close-up 4K60 cams for all scales, and restrict `WARN` cams strictly to `HERO-3Q` downscaled `>=1.6x`.
 
 ### Step 1 — Fast 480p Proxy Download (`~2–3s`) & Coarse Contact Sheet
-Never download the full `600+ MB` 4K file upfront. Grab a tiny 480p proxy (`height<=854` & `width<=854` picks `854x480` on horizontal and `480x854` on vertical 9:16 fancams) and build a timestamped `0.5 fps` (1 frame / 2s) contact sheet:
+For shortlisted `PASS`/`WARN` sources only, grab a tiny 480p proxy and build a timestamped `0.5 fps` contact sheet:
 ```bash
 yt-dlp -q --no-warnings --sleep-requests 1.5 "${YTDLP_AUTH[@]}" \
   -f "bestvideo[height<=854][width<=854][ext=mp4]/bestvideo[height<=854][width<=854]" \
@@ -133,73 +128,51 @@ yt-dlp -q --no-warnings --sleep-requests 1.5 "${YTDLP_AUTH[@]}" \
 
 $PY "$SKILL/scripts/make_grid.py" "$WORK/proxy_480p.mp4" "$WORK/coarse" --mode coarse
 ```
-Inspect `$WORK/coarse*.jpg` with your vision tool (`read_file`) to scan the entire performance in seconds.
+Inspect `$WORK/coarse*.jpg` with `read_file` to scan the entire performance.
 
-### Step 2 — Candidate Triage (`>=75/100`) & Dense 4fps Micro-Grids
-Score promising `4–9s` windows against the **100-Point Scoring Checklist** in [taste_rubric.md](./references/taste_rubric.md). Pick **3–5 complementary `>=75/100` moments** (distinct hooks/angles — avoid duplicate chorus repeats).
-
-For each shortlisted moment, render a dense `4 fps` micro-grid (`~0.3s` each) with `--guides` (draws crisp `0.1`-increment edge ticks, `0.05` half-ticks, and `1..9` numeric coordinate rulers on the top and left borders so you can read anchor `cx:cy` values to `±0.01` precision):
+### Step 2 — Peak-Only Triage (`>=75/100`, Zero Quotas) & Dense 4fps Micro-Grids
+Score promising `3.5–9.0s` moments against the **100-Point Scoring Checklist** in [taste_rubric.md](./references/taste_rubric.md). Pick **`0–5` genuinely hot `>=75/100` moments** (zero quota — never pad with cute waving, polite smiles, or mic-singing filler). Render `4 fps` micro-grids with `--guides` (`0.1` ruler ticks):
 ```bash
 $PY "$SKILL/scripts/make_grid.py" "$WORK/proxy_480p.mp4" "$WORK/micro_1" \
   --mode micro --start 136 --duration 9 --guides
 ```
-Inspect `$WORK/micro_1.jpg` to lock:
-1. Exact **Beat-In** and **Beat-Out** timestamps (`±0.25s` precision).
-2. Target **aspect ratio** (`9:16`, `1:2`, `2:3`, `3:4`, `4:5`, or `1:1`) and `--crop-h` (`0.65–0.92`).
-3. **Anchor seed keyframe(s)** (`t_rel:cx:cy`, where `t_rel=0` is your clip's start) for `--auto-track`:
-   - **Solo / uncrowded shot**: a single opening anchor (`0:cx:cy`) suffices — `--auto-track` follows the performer's torso automatically across every step, turn, and hip sway.
-   - **Crowded group stage / crossing co-members**: provide **2–3 sparse guide anchors** (e.g., start, mid-clip, end: `0.0:cx0:cy0,1.8:cx1:cy1,3.6:cx2:cy2`) so bidirectional tracking stays strictly locked onto your target performer and never hijacks onto a passing co-member.
+Lock: (1) Beat-In / Beat-Out (`±0.25s`), (2) focal-zone aspect & `--crop-h` respecting the No-Slice Anatomy Rule (`~10%` safe headroom), and (3) anchor keyframe(s) `t_rel:cx:cy` for `--auto-track` (1 seed for solo; 2–3 sparse seeds on crowded stages).
 
 ### Step 3 — Fast Section-Only 4K60 MP4 Slice Download (`~5–7s`, `~30 MB`)
-Download **only** the padded window (`±1–2s` around your chosen timestamps) in 4K60 MP4:
 ```bash
 yt-dlp -q --no-warnings --sleep-requests 1.5 "${YTDLP_AUTH[@]}" \
   -f "bestvideo[protocol=m3u8_native][ext=mp4][fps>=50]/bestvideo[ext=mp4][fps>=50]/bestvideo[ext=mp4]" \
   --download-sections "*02:16-02:25" \
   -o "$WORK/slice_1.mp4" "<YOUTUBE_4K_URL>"
 ```
-- **Rate-limit optimization**: If you are pulling **`>=4–5` clips** from a short (`<=4 min`) fancam, merge nearby `--download-sections` ranges (or download the single 4K60 MP4 stream once) instead of issuing 6+ separate YouTube requests.
-- **CRITICAL**: Always require `[ext=mp4]` — WebM (`315`) fails `--download-sections` HTTP range seeks with `ffmpeg exited with code 8`.
-- **CRITICAL**: Do **NOT** pass `--force-keyframes-at-cuts` (wastes ~29s re-encoding 4K; Step 4 trims frame-accurately).
-- *Offset check*: If your slice starts at `02:16` (`136.0s`) and your clip starts at `138.40s`, then `--start` inside `slice_1.mp4` is `2.40` (verify exact slice alignment with a quick micro-grid on `slice_1.mp4` if unsure).
+- Require `[ext=mp4]` (WebM fails range seeks); never pass `--force-keyframes-at-cuts`; consolidate ranges if pulling `>=4` clips from one short cam.
 
-### Step 4 — Automatic Smooth Gimbal Tracking, Native Slow-Mo & Polish Render
-Run [`scripts/render_clip.py`](./scripts/render_clip.py) with **`--auto-track`** (the recommended default for **all** moving subjects and **all** `16:9` horizontal fancams — never rely on a static crop or 2–3 eyeballed keyframes when a performer steps, leans, or turns):
+### Step 4 — Smooth Gimbal Tracking, Optical QA & Polish Render
+Run [`scripts/render_clip.py`](./scripts/render_clip.py) with **`--auto-track`** (default for all moving subjects and `16:9` cams):
 ```bash
 $PY "$SKILL/scripts/render_clip.py" "$WORK/slice_1.mp4" "$WORK/out/clip_01.mp4" \
-  --start 2.40 --duration 4.10 \
-  --aspect 3:4 --crop-h 0.72 \
+  --start 2.40 --duration 4.10 --aspect 3:4 --crop-h 0.72 \
   --keyframes "0.0:0.49:0.46,2.0:0.54:0.46,4.1:0.48:0.46" \
-  --auto-track --speed 0.75 --quality 720p --strict-res
+  --auto-track --speed 0.75 --quality 720p --strict-res --min-fsnr 20 \
+  --poster-out "$WORK/qa_frame0_poster.jpg"
 ```
-- **How `--auto-track` works**: Extracts a fast `10 fps` `480px` analysis pass (`<0.5s`), tracks the performer's torso/upper-body bidirectionally from your `--keyframes` anchor seed(s) using Gaussian-weighted normalized cross-correlation + foreground torso-centerline refinement, applies zero-phase Gaussian gimbal smoothing (`--track-smooth`, default `0.30s` X / `0.45s` Y), and emits a dense piecewise-linear native `ffmpeg` 4K crop curve evaluated in pre-slowmo source time.
-  - Add `--track-lock-y` if vertical framing is already locked and you want horizontal-only gimbal tracking.
-  - Add `--track-debug "$WORK/track_01.jpg"` to inspect the tracked crop box overlaid on 16 source frames whenever debugging tricky lighting or crowded stages.
-  - Omit `--auto-track` only for genuinely locked-down stationary camera shots where manual smoothstep `--keyframes` are already dead-center.
-- **Resolution guardrails**: `render_clip.py` checks native pre-scale crop dimensions `(cw, ch)` against output `(ow, oh)` and warns whenever `upscale > 1.10x`. Pass **`--strict-res`** (exits with code `2` if `upscale > 1.15x`) or **`--min-crop-h <px>`** (hard native crop-height floor) to block soft upscaled outputs automatically.
-- **Quality presets**:
-  - `--quality 720p` *(recommended default)*: `720x1280` (for 9:16) or `960x1280` (for 3:4), CRF 18, `maxrate 10M` -> `~5–9 MB`, ultra-crisp, well under Imgur/Discord `20 MB` caps.
-  - `--quality 1080p`: `1080x1920` (or `1080x1440` via `--aspect 3:4 --out-height 1440`), CRF 19, `maxrate 12M` -> master fidelity `<=12 MB`.
-  - `--quality 480p`: `480x854`, CRF 18, `maxrate 6M` -> compact Imgur-native (`~2–4 MB`).
-- **Slow-mo default**: Native frame-preserving `setpts=PTS/speed` + explicit `-r <src_fps*speed>` (`~7s` render, **zero** optical-flow artifacts). Prefer clean cadences: **`1.00x` (`60fps`)**, **`0.70x–0.75x` (`42–45fps`)**, or exact **`0.50x` (`30fps` 2:1)** — avoid uneven `0.55x–0.60x` (`33–36fps`) pulldown and never slow-mo static holds.
-- **Optional `--minterpolate` caveat**: Only add `--minterpolate` if the user explicitly wants 60fps `0.50x` slow-mo **AND** the backdrop is clean dark bokeh (it is 10x slower and creates motion-vector halos on fast hands over LED grids).
-- **Optional GIF/WebP**: Silent H.264 MP4 is the mandatory default. Only pass `--gif` / `--webp` on explicit request (defaults to `20fps`, `360px` wide + `gifsicle -O3 --lossy=35` / `gif2webp` to avoid 40 MB bloat).
+- `--auto-track` uses bidirectional ZNCC + torso refinement + zero-phase Gaussian smoothing (`--track-smooth 0.30`; add `--track-lock-y` or `--track-debug` as needed).
+- `render_clip.py` enforces `--strict-res` / `--min-crop-h`, checks Frame-0 luma automatically, and prints **`Optical QA: FSNR=... FFT_D=... MSR=...`** (warns if `FSNR < 20` or `FFT_D < 0.025`; exits non-zero if `--min-fsnr` is violated).
+- Quality presets: `720p` (default, CRF 18, `maxrate 10M`), `1080p` (CRF 19, `maxrate 12M`), `480p` (compact). Clean slow-mo cadences only: `1.00x`, `0.70x–0.75x`, or exact `0.50x` (avoid `--minterpolate` except clean dark bokeh). Silent MP4 default; `--gif`/`--webp` only on request.
 
-### Step 5 — Mandatory 16-Frame Visual QA Strip & Strict Centering Gate
-**Never deliver a clip without inspecting its rendered frames.** Generate a 4x4 16-frame Visual QA strip spanning `F01` (`0.00s`) through `F16` (final frame) — `--mode qa` automatically draws subtle `35% / 50% / 65%` horizontal centering ticks on top and bottom edges so centering drift jumps out immediately:
+### Step 5 — Mandatory High-Res Visual QA Gate (`--mode qa-hq`)
+**Never deliver a clip without inspecting its high-res QA sheet.** Run `--mode qa-hq` (6 crisp `480px` frames at `0/16/36/56/76/96%` + **1:1 native-pixel `360×360` subject zoom panel** + dashed `y=10%` top head-slice guide + `35%/50%/65%` centering ticks + `FSNR`/`FFT_D`/`MSR` banner; `--mode qa` remains available for 16-frame cadence checks):
 ```bash
-$PY "$SKILL/scripts/make_grid.py" "$WORK/out/clip_01.mp4" "$WORK/qa_01" --mode qa
+$PY "$SKILL/scripts/make_grid.py" "$WORK/out/clip_01.mp4" "$WORK/qa_hq_01" --mode qa-hq
 ```
-Inspect `$WORK/qa_01.jpg` with `read_file` and verify every item:
-1. **Strict Centering & Dynamic Tracking QA Gate**: The performer's torso centerline must remain inside the middle **`35%–65%` horizontal band** (between the green edge ticks) across **all 16 frames `F01–F16`**. Any frame pushing the performer into a left/right edge with **`>30%` empty stage opposite** is an **automatic QA FAIL** — enable `--auto-track`, add/adjust a sparse guide anchor at the drifting timestamp, or tighten `--track-smooth` (e.g. `0.22`), then re-render.
-2. **Tight Standing Framing & Sharpness Gate**: For standing clips, verify **`0–4%` headroom** (crown kissing near top; raised hands allowed to exit top), bottom cut strictly at **upper-to-mid thigh** (no shins/calves/ankles unless boots/leg-kicks are the focal point), **`94–99%` vertical fill**, and razor-sharp native detail (zero upscale mush).
-3. **Frames `F01–F03`**: Pass the 0.5-Second Scroll-Stopper Test (no blink, no arm occlusion, instant hook).
-4. **All 16 frames**: Zero foreground co-member/dancer intrusions splitting focus, zero joint chops, and zero stalled static poses in slow-mo.
-5. **Final frames `F14–F16`**: Climax fully settles (`0.35–0.60s` hold) and loops cleanly back into `F01`.
-6. **If any defect appears** (e.g., off-center drift, loose lower-leg framing, or edge-hugging): refine `--keyframes` guide anchors with `--auto-track` (check `--track-debug` if needed), tighten `--crop-h` (e.g. `0.85 -> 0.70`), or trim `--start`/`--duration`, then re-render and re-QA until spotless.
+Inspect `$WORK/qa_frame0_poster.jpg` AND `$WORK/qa_hq_01.jpg` with `read_file` and verify every gate:
+1. **1:1 Optical Sharpness (`1:1 NATIVE 360px` panel & banner)**: Razor-sharp skin/hair/outfit texture at 1:1 (zero digital mush, haze, or compression smear).
+2. **No-Slice Anatomy & Centering (`y=10%` dashed guide & `35%/50%/65%` ticks)**: Zero sliced eyes, nose, mouth, or chin across all 6 frames; torso centered inside `35%–65%`; bottom edge at upper-to-mid thigh (no shins/calves unless boots are the hook).
+3. **Frame-0 Poster & Sexual-Heat Gate**: Bright, sharp, unobstructed Frame 0; genuine adult sexual allure (zero cute/polite/stiff filler, zero foreground dancers, zero watermarks, clean climax settlement).
+4. **If any defect appears**: Re-seed `--keyframes`, adjust `--crop-h`, trim `--start`/`--duration`, or drop the clip — then re-render and re-QA until spotless.
 
 ### Step 6 — Clean Up Temporary Files
-Move/present the verified final `.mp4` (and optional `.gif`/`.webp`) outputs to the user's requested output folder, then remove large temporary proxies, 4K slices, and scratch grids:
+Move verified final outputs to the requested folder, then delete temporary proxies, slices, probe frames, and scratch QA images:
 ```bash
-rm -rf "$WORK/proxy_480p.mp4" "$WORK"/slice_*.mp4 "$WORK"/coarse*.jpg "$WORK"/micro_*.jpg "$WORK"/qa_*.jpg
+rm -rf "$WORK/probe" "$WORK/proxy_480p.mp4" "$WORK"/slice_*.mp4 "$WORK"/coarse*.jpg "$WORK"/micro_*.jpg "$WORK"/qa_*.jpg
 ```

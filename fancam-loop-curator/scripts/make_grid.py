@@ -6,9 +6,11 @@ Uses ffmpeg for fast frame extraction and Pillow for high-contrast timestamp
 burn-in (portable across ffmpeg builds without libfreetype/drawtext).
 
 Modes:
-  --mode coarse : Full-fancam scan (0.5 fps, 6x8 tiles, M:SS labels)
+  --mode coarse : Full-fancam scan (0.5 fps, 6x8 tiles, M:SS labels; alias: scan)
   --mode micro  : Dense candidate window (4.0 fps, 6x6 tiles, SSS.ss labels)
   --mode qa     : Exact 16-frame Visual QA strip (4x4 tiles, F01..F16 + timestamps)
+  --mode qa-hq  : High-res 6-frame QA (0/16/36/56/76/96%, 3x2 @ 480px) + 1:1 360px
+                  subject zoom panel + y=10% head-slice guide + optical metrics banner
 """
 import argparse
 import json
@@ -18,6 +20,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 
 try:
     from PIL import Image, ImageDraw, ImageFont
@@ -33,8 +37,10 @@ except ImportError:
 
 MODE_PRESETS = {
     "coarse": {"fps": 0.5, "cols": 6, "rows": 8, "tile_w": 320, "dense": False},
+    "scan": {"fps": 0.5, "cols": 6, "rows": 8, "tile_w": 320, "dense": False},
     "micro": {"fps": 4.0, "cols": 6, "rows": 6, "tile_w": 320, "dense": True},
     "qa": {"fps": None, "cols": 4, "rows": 4, "tile_w": 320, "dense": True},
+    "qa-hq": {"fps": None, "cols": 3, "rows": 2, "tile_w": 480, "dense": True},
 }
 
 
@@ -65,7 +71,7 @@ def load_font(size):
 def probe_video_timing(path):
     cmd = [
         "ffprobe", "-v", "error", "-select_streams", "v:0",
-        "-show_entries", "stream=r_frame_rate,avg_frame_rate,nb_frames,duration",
+        "-show_entries", "stream=width,height,r_frame_rate,avg_frame_rate,nb_frames,duration",
         "-show_entries", "format=duration",
         "-of", "json", path,
     ]
@@ -83,7 +89,9 @@ def probe_video_timing(path):
     fps = parse_rate(stream.get("avg_frame_rate")) or parse_rate(stream.get("r_frame_rate")) or 30.0
     nb_frames_raw = stream.get("nb_frames")
     nb_frames = int(nb_frames_raw) if (nb_frames_raw and str(nb_frames_raw).isdigit()) else 0
-    return duration, fps, nb_frames
+    width = int(stream.get("width") or 0)
+    height = int(stream.get("height") or 0)
+    return duration, fps, nb_frames, width, height
 
 
 def fmt_ts(sec, dense=False):
@@ -162,9 +170,41 @@ def draw_center_guides(draw, x, y, tw, th):
         draw.line([(px, y + th - tlen), (px, y + th)], fill=color, width=1)
 
 
+def draw_head_slice_guide(draw, x, y, tw, th, font):
+    """Draw a subtle dashed horizontal guide at y=10% (top head-slice inspection zone)."""
+    py = y + int(round(th * 0.10))
+    dash = 8
+    gap = 6
+    cur = x
+    while cur < x + tw:
+        x_end = min(x + tw, cur + dash)
+        draw.line([(cur, py + 1), (x_end, py + 1)], fill=(0, 0, 0), width=1)
+        draw.line([(cur, py), (x_end, py)], fill=(255, 115, 95), width=1)
+        cur += dash + gap
+    tag = "10%"
+    tb = draw.textbbox((0, 0), tag, font=font)
+    lw, lh = tb[2] - tb[0], tb[3] - tb[1]
+    tx = x + tw - lw - 6
+    ty = max(y + 2, py - lh - 3)
+    draw.rectangle([tx - 2, ty - 1, tx + lw + 2, ty + lh + 2], fill=(0, 0, 0))
+    draw.text((tx, ty), tag, fill=(255, 130, 110), font=font)
+
+
+def _import_optical_helpers():
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    try:
+        import probe_fancams
+        return probe_fancams
+    except Exception as exc:
+        sys.stderr.write(f"Warning: optical metrics unavailable ({exc}); rendering qa-hq without FSNR scores.\n")
+        return None
+
+
 def extract_qa_frames(video, tmp, n_frames, tile_w):
     """Extract exactly n_frames evenly spanning frame 0 through the final frame."""
-    duration, fps, nb_frames = probe_video_timing(video)
+    duration, fps, nb_frames, _, _ = probe_video_timing(video)
     total_frames = nb_frames if nb_frames > 0 else max(1, int(round(duration * fps)))
     if n_frames <= 1:
         indices = [0]
@@ -189,6 +229,212 @@ def extract_qa_frames(video, tmp, n_frames, tile_w):
     timestamps = [idx / fps if fps > 0 else 0.0 for idx in indices[: len(files)]]
     labels = [f"F{i + 1:02d} {ts:.2f}s" for i, ts in enumerate(timestamps)]
     return files, labels
+
+
+def render_qa_hq(video, out_prefix, tmp, tile_w, draw_center=True):
+    """Render high-res 6-frame (0/16/36/56/76/96%) QA sheet + 1:1 native 360x360 subject zoom + optical banner."""
+    duration, fps, nb_frames, vw, vh = probe_video_timing(video)
+    total_frames = nb_frames if nb_frames > 0 else max(1, int(round(duration * fps)))
+    fracs = [0.00, 0.16, 0.36, 0.56, 0.76, 0.96]
+    indices = []
+    used_fracs = []
+    for f in fracs:
+        idx = int(round(f * max(0, total_frames - 1)))
+        if idx not in indices:
+            indices.append(idx)
+            used_fracs.append(f)
+
+    select_expr = "+".join(f"eq(n\\,{i})" for i in indices)
+    cmd = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        "-i", video,
+        "-vf", f"select='{select_expr}'",
+        "-fps_mode", "passthrough", "-q:v", "2",
+        os.path.join(tmp, "hq_%05d.jpg"),
+    ]
+    subprocess.run(cmd, check=True)
+    files = sorted(os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("hq_") and f.endswith(".jpg"))
+    if not files:
+        sys.exit("Error: no frames extracted in --mode qa-hq.")
+
+    timestamps = [idx / fps if fps > 0 else 0.0 for idx in indices[: len(files)]]
+    labels = [
+        f"F{i + 1:02d} ({int(round(used_fracs[i] * 100))}%) {timestamps[i]:.2f}s"
+        for i in range(len(files))
+    ]
+
+    with Image.open(files[0]) as sample:
+        nw, nh = sample.size
+    vw = vw or nw
+    vh = vh or nh
+    tw = max(240, int(tile_w))
+    th = max(160, int(round(nh * (tw / float(nw)))))
+    scale = tw / float(nw)
+
+    # Compute optical sharpness metrics on native frames
+    pf = _import_optical_helpers()
+    fmetrics = []
+    agg = None
+    verdict = "N/A"
+    reasons = []
+    if pf is not None:
+        fmetrics = [pf.analyze_frame_optical(p) for p in files]
+        agg = pf.aggregate_frame_metrics(fmetrics)
+        verdict, reasons = pf.classify_optical_metrics(agg, vw, vh, fps, check_stream=False)
+
+    # Pick sharpest mid/peak frame (prefer 36%/56%/76% = indices 2..4) for 1:1 native zoom
+    mid_candidates = [i for i in range(len(files)) if 2 <= i <= 4] or list(range(len(files)))
+    if fmetrics:
+        peak_idx = max(mid_candidates, key=lambda i: (fmetrics[i]["fsnr"], fmetrics[i]["fft_d"]))
+        peak_cx, peak_cy = fmetrics[peak_idx]["zoom_cx"], fmetrics[peak_idx]["zoom_cy"]
+        f0_cx, f0_cy = fmetrics[0]["zoom_cx"], fmetrics[0]["zoom_cy"]
+    else:
+        peak_idx = mid_candidates[len(mid_candidates) // 2]
+        peak_cx, peak_cy = nw // 2, int(nh * 0.35)
+        f0_cx, f0_cy = nw // 2, int(nh * 0.35)
+
+    zoom_sz = 360
+    if pf is not None:
+        peak_zoom, peak_box = pf.crop_native_1to1(files[peak_idx], peak_cx, peak_cy, box_size=zoom_sz)
+        f0_zoom, _ = pf.crop_native_1to1(files[0], f0_cx, f0_cy, box_size=zoom_sz)
+    else:
+        with Image.open(files[peak_idx]) as im:
+            rgb = im.convert("RGB")
+            bw, bh = min(zoom_sz, nw), min(zoom_sz, nh)
+            x0 = max(0, min(nw - bw, peak_cx - bw // 2))
+            y0 = max(0, min(nh - bh, peak_cy - bh // 2))
+            peak_zoom = rgb.crop((x0, y0, x0 + bw, y0 + bh))
+            peak_box = (x0, y0, x0 + bw, y0 + bh)
+        f0_zoom = None
+
+    # Sheet layout: top banner + left 3x2 grid + right 1:1 zoom & metrics panel
+    cols, rows = 3, 2
+    gap = 8
+    pad = 12
+    banner_h = 52
+    side_w = zoom_sz + 24
+    grid_w = cols * tw + (cols - 1) * gap
+    grid_h = rows * th + (rows - 1) * gap
+    body_h = max(grid_h, zoom_sz + 220)
+    sheet_w = pad + grid_w + pad + side_w + pad
+    sheet_h = banner_h + pad + body_h + pad
+
+    sheet = Image.new("RGB", (sheet_w, sheet_h), (14, 16, 20))
+    draw = ImageDraw.Draw(sheet)
+
+    font_banner = load_font(18)
+    font_lbl = load_font(max(14, tw // 26))
+    font_small = load_font(12)
+    font_card = load_font(14)
+
+    # Top banner
+    draw.rectangle([0, 0, sheet_w, banner_h], fill=(24, 28, 36))
+    draw.line([(0, banner_h - 1), (sheet_w, banner_h - 1)], fill=(60, 68, 84), width=1)
+    v_col = {
+        "PASS": ((28, 152, 74), (255, 255, 255)),
+        "WARN": ((214, 142, 18), (18, 18, 18)),
+        "REJECT": ((198, 46, 46), (255, 255, 255)),
+    }.get(verdict, ((80, 88, 104), (255, 255, 255)))
+    badge_txt = f" {verdict} " if not reasons or verdict == "PASS" else f" {verdict}: {','.join(reasons)} "
+    bb = draw.textbbox((0, 0), badge_txt, font=font_banner)
+    bw_p = (bb[2] - bb[0]) + 12
+    draw.rectangle([pad, 10, pad + bw_p, banner_h - 10], fill=v_col[0])
+    draw.text((pad + 6, 15), badge_txt, fill=v_col[1], font=font_banner)
+
+    clip_name = os.path.basename(video)
+    if agg is not None:
+        banner_info = (
+            f"{clip_name}  |  {vw}x{vh} @ {fps:.2f}fps  |  {duration:.2f}s  |  "
+            f"FSNR={agg['fsnr']:.1f}  FFT_D={agg['fft_d']:.3f}  MSR={agg['msr']:.2f}  "
+            f"P5={agg['p5_roi']:.0f}  DK={int(round(agg['dk_f'] * 100))}%  SKN={agg['skn_y']:.0f}"
+        )
+    else:
+        banner_info = f"{clip_name}  |  {vw}x{vh} @ {fps:.2f}fps  |  {duration:.2f}s"
+    draw.text((pad + bw_p + 14, 15), banner_info, fill=(238, 242, 248), font=font_banner)
+
+    # Left 3x2 grid
+    gx0 = pad
+    gy0 = banner_h + pad
+    for idx, (fp, label) in enumerate(zip(files, labels)):
+        col = idx % cols
+        row = idx // cols
+        x = gx0 + col * (tw + gap)
+        y = gy0 + row * (th + gap)
+        with Image.open(fp) as im:
+            resized = im.convert("RGB").resize((tw, th), Image.Resampling.LANCZOS)
+            sheet.paste(resized, (x, y))
+        if draw_center:
+            draw_center_guides(draw, x, y, tw, th)
+        draw_head_slice_guide(draw, x, y, tw, th, font_small)
+        if idx == peak_idx and peak_box is not None:
+            zx0, zy0, zx1, zy1 = peak_box
+            draw.rectangle(
+                [x + zx0 * scale, y + zy0 * scale, x + zx1 * scale, y + zy1 * scale],
+                outline=(0, 230, 255),
+                width=2,
+            )
+        lbl_text = label
+        if fmetrics:
+            lbl_text = f"{label} | FSNR {fmetrics[idx]['fsnr']:.0f}"
+        lb = draw.textbbox((0, 0), lbl_text, font=font_lbl)
+        lw, lh = lb[2] - lb[0], lb[3] - lb[1]
+        draw.rectangle([x + 4, y + 4, x + lw + 12, y + lh + 10], fill=(0, 0, 0))
+        draw.text((x + 8, y + 6), lbl_text, fill=(255, 235, 65), font=font_lbl)
+
+    # Right side panel: 1:1 native-pixel zoom(s) + optical metrics card
+    sx = pad + grid_w + pad
+    sy = gy0
+    draw.rectangle([sx, sy, sx + side_w - 1, sy + body_h - 1], fill=(20, 23, 30), outline=(48, 55, 68), width=1)
+
+    # Panel 1: Sharpest Mid/Peak 1:1 360x360 zoom
+    zx = sx + 12
+    zy = sy + 12
+    draw.text((zx, zy), f"1:1 NATIVE 360px — MID/PEAK (F{peak_idx + 1:02d})", fill=(0, 230, 255), font=font_card)
+    zy += 24
+    sheet.paste(peak_zoom, (zx, zy))
+    draw.rectangle([zx, zy, zx + zoom_sz - 1, zy + zoom_sz - 1], outline=(0, 230, 255), width=2)
+    cur_y = zy + zoom_sz + 18
+
+    # Panel 2: Frame-0 1:1 360x360 zoom if vertical space allows
+    if f0_zoom is not None and (cur_y + 24 + zoom_sz + 180) <= (sy + body_h):
+        draw.text((zx, cur_y), "1:1 NATIVE 360px — FRAME 0 POSTER (F01)", fill=(255, 225, 85), font=font_card)
+        cur_y += 24
+        sheet.paste(f0_zoom, (zx, cur_y))
+        draw.rectangle([zx, cur_y, zx + zoom_sz - 1, cur_y + zoom_sz - 1], outline=(255, 225, 85), width=2)
+        cur_y += zoom_sz + 18
+
+    # Metrics & QA checklist card
+    draw.line([(zx, cur_y), (zx + zoom_sz, cur_y)], fill=(55, 62, 76), width=1)
+    cur_y += 12
+    lines = [
+        "OPTICAL & FRAMING QA SUMMARY",
+        f"Stream : {vw}x{vh} @ {fps:.2f}fps ({duration:.2f}s)",
+    ]
+    if agg is not None:
+        lines.extend([
+            f"FSNR   : {agg['fsnr']:.1f}   (PASS>=35, REJ<20)",
+            f"FFT_D  : {agg['fft_d']:.3f} (PASS>=0.040, REJ<0.025)",
+            f"MSR    : {agg['msr']:.2f}  (REJ<1.16 if FSNR<25)",
+            f"Haze   : P5={agg['p5_roi']:.0f}  DCP10={agg['dcp10']:.0f}  DR={agg['dr_roi']:.0f}",
+            f"Light  : DK={int(round(agg['dk_f'] * 100))}%  FG50={agg['fg50']:.0f}  BG75={agg['bg75']:.0f}  SKN={agg['skn_y']:.0f}",
+        ])
+    lines.extend([
+        "Guides : Dashed coral = y=10% head-slice zone",
+        "         Green/Red ticks = 35%/50%/65% center",
+    ])
+    for li, line in enumerate(lines):
+        col = (255, 235, 85) if li == 0 else (218, 224, 235)
+        draw.text((zx, cur_y), line, fill=col, font=font_card if li == 0 else font_small)
+        cur_y += 22 if li == 0 else 19
+
+    out_path = f"{out_prefix}.jpg"
+    sheet.save(out_path, quality=92)
+    print(f"Wrote {out_path} ({sheet.size[0]}x{sheet.size[1]}, {len(files)} frames + 1:1 native 360px zoom)")
+    if agg is not None:
+        print(
+            f"Optical QA ({verdict}): FSNR={agg['fsnr']:.1f} FFT_D={agg['fft_d']:.3f} "
+            f"MSR={agg['msr']:.2f} P5={agg['p5_roi']:.0f} DK={agg['dk_f']:.2f} SKN_Y={agg['skn_y']:.0f}"
+        )
 
 
 def extract_fps_frames(video, tmp, fps, start, duration, tile_w, dense):
@@ -217,9 +463,9 @@ def main():
     ap.add_argument("out_prefix", help="Output path prefix (writes <prefix>.jpg or <prefix>_p1.jpg, ...)")
     ap.add_argument(
         "--mode",
-        choices=["coarse", "micro", "qa"],
+        choices=["coarse", "scan", "micro", "qa", "qa-hq"],
         default="coarse",
-        help="Preset layout: coarse (0.5fps 6x8), micro (4fps 6x6), qa (16 evenly spaced frames 4x4)",
+        help="Preset layout: coarse/scan (0.5fps 6x8), micro (4fps 6x6), qa (16 frames 4x4), qa-hq (6 crisp frames 3x2 + 1:1 360px zoom + optical banner)",
     )
     ap.add_argument("--fps", type=float, default=None, help="Override extraction FPS (coarse/micro modes)")
     ap.add_argument("--start", type=float, default=0.0, help="Start offset in seconds (coarse/micro modes)")
@@ -259,6 +505,10 @@ def main():
 
     tmp = tempfile.mkdtemp(prefix="gif_grid_")
     try:
+        if args.mode == "qa-hq":
+            render_qa_hq(args.video, args.out_prefix, tmp, tile_w, draw_center=(not args.no_center_guides))
+            return
+
         if args.mode == "qa":
             files, labels = extract_qa_frames(args.video, tmp, args.frames, tile_w)
         else:

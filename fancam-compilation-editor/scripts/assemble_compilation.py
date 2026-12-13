@@ -4,26 +4,33 @@ Zero-Drift Multi-Fancam Beat-Synced Compilation Assembler.
 
 Features:
 - Validates cut list upfront: clip existence, in_sec + dur_sec <= clip duration,
-  and adjacent same-cam rejection (unless --allow-adjacent)
+  adjacent same-cam rejection (with opt-in <=3-cut "cluster_continue": true outfit
+  mini-clusters and back-to-back exact same_file blocking)
 - Normalizes every segment to exact uniform WxH, CFR 59.94fps (60000/1001 default),
   yuv420p, setsar=1, bt709 with cumulative exact integer frame counts (zero beat drift!)
-- Applies optional intro fade-in and outro video + audio fade-out
+- Defaults fade_in=0.0 for instant Frame-0 poster lock (opt-in --fade-in for cinema
+  playback) + outro video/audio fade-out
 - Muxes 256k AAC stereo studio audio and encodes H.264 High +faststart master MP4
-- Automatically runs ffprobe stats + ffmpeg blackdetect QA verification
+- Automatically runs ffprobe stats, in-memory Frame-0 luma guard (+ opt-in --poster-out),
+  opt-in --cut-qa-out Cut-Boundary & Split QA sheets, and tightened blackdetect (d=0.015)
 
 Usage:
   assemble_compilation.py <cut_list.json> <audio_file> <output.mp4> \
-    [--width 1080 --height 1440 --fps 60000/1001 --crf 18 --maxrate 14M]
+    [--width 1080 --height 1440 --fps 60000/1001 --crf 18 --maxrate 14M \
+     --poster-out qa_frame0_poster.jpg --cut-qa-out qa_cuts.jpg]
 """
 import argparse
 from fractions import Fraction
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 
 
 def require_bin(name):
@@ -142,11 +149,17 @@ def load_cut_list(cut_list_path):
         if cam_id is not None:
             cam_id = str(cam_id).strip() or None
 
+        shot_scale = item.get("shot_scale")
+        if shot_scale is not None:
+            shot_scale = str(shot_scale).strip() or None
+
         cuts.append({
             "index": i,
             "clip": clip_path,
             "clip_display": clip_raw,
             "cam_id": cam_id,
+            "shot_scale": shot_scale,
+            "cluster_continue": bool(item.get("cluster_continue", False)),
             "in_sec": in_sec,
             "dur_sec": dur_sec,
             "label": str(item.get("label") or f"cut_{i:02d}"),
@@ -183,22 +196,56 @@ def validate_cuts(cuts, allow_adjacent=False):
                 f"exceeds clip duration {clip_dur:.3f}s ({os.path.basename(path)})"
             )
 
-    # Check adjacent same-cam cuts
+    # Check adjacent same-file / same-cam cuts (supporting <=3-cut outfit mini-clusters via cluster_continue)
+    cluster_len = 1
     for i in range(1, len(cuts)):
         prev = cuts[i - 1]
         cur = cuts[i]
-        same_cam = (prev["cam_id"] is not None and cur["cam_id"] is not None and prev["cam_id"] == cur["cam_id"])
         same_file = (prev["clip"] == cur["clip"])
-        if same_cam or same_file:
-            cam_desc = cur["cam_id"] or os.path.basename(cur["clip"])
+        same_cam = (prev["cam_id"] is not None and cur["cam_id"] is not None and prev["cam_id"] == cur["cam_id"])
+
+        if same_file:
+            cluster_len = (cluster_len + 1) if same_cam else 1
             msg = (
-                f"Adjacent same-cam cut at #{i - 1} ({prev['label']}) -> #{i} ({cur['label']}): "
-                f"both use '{cam_desc}'"
+                f"Back-to-back exact same clip file at #{i - 1} ({prev['label']}) -> #{i} ({cur['label']}): "
+                f"both use '{os.path.basename(cur['clip'])}'"
             )
             if allow_adjacent:
                 warnings.append("WARNING: " + msg)
             else:
-                errors.append(msg + " (pass --allow-adjacent to override)")
+                errors.append(msg + " (even with cluster_continue; pass --allow-adjacent to override)")
+        elif same_cam:
+            cluster_len += 1
+            cam_desc = cur["cam_id"]
+            if allow_adjacent:
+                warnings.append(
+                    f"WARNING: Adjacent same-cam cut at #{i - 1} ({prev['label']}) -> #{i} ({cur['label']}): "
+                    f"both use '{cam_desc}'"
+                )
+            elif cur["cluster_continue"]:
+                if cluster_len > 3:
+                    errors.append(
+                        f"Outfit mini-cluster at #{i} ({cur['label']}) exceeds max 3 consecutive cuts "
+                        f"for cam_id '{cam_desc}' (pass --allow-adjacent to override)"
+                    )
+                if (
+                    prev["shot_scale"]
+                    and cur["shot_scale"]
+                    and prev["shot_scale"].upper() == cur["shot_scale"].upper()
+                ):
+                    warnings.append(
+                        f"WARNING: Outfit mini-cluster cut #{i} ({cur['label']}) repeats identical "
+                        f"shot_scale '{cur['shot_scale']}' from #{i - 1} ({prev['label']}); "
+                        f"shift shot_scale or angle inside clusters."
+                    )
+            else:
+                errors.append(
+                    f"Adjacent same-cam cut at #{i - 1} ({prev['label']}) -> #{i} ({cur['label']}): "
+                    f"both use '{cam_desc}' (set \"cluster_continue\": true for an intentional <=3-cut "
+                    f"outfit mini-cluster, or pass --allow-adjacent to override)"
+                )
+        else:
+            cluster_len = 1
 
     for w in warnings:
         sys.stderr.write(w + "\n")
@@ -210,11 +257,11 @@ def validate_cuts(cuts, allow_adjacent=False):
 
 
 def run_blackdetect(video_path, total_dur, fade_in, fade_out):
-    """Run ffmpeg blackdetect and classify intervals as expected fades vs unintended gaps."""
+    """Run ffmpeg blackdetect (d=0.015 catches 1-frame 59.94fps gaps) and classify expected fades vs unintended gaps."""
     cmd = [
         "ffmpeg", "-hide_banner", "-loglevel", "info",
         "-i", video_path,
-        "-vf", "blackdetect=d=0.05:pix_th=0.10",
+        "-vf", "blackdetect=d=0.015:pix_th=0.10",
         "-an", "-f", "null", "-",
     ]
     res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -240,6 +287,229 @@ def run_blackdetect(video_path, total_dur, fade_in, fade_out):
     return all_hits, unintended
 
 
+def inspect_frame0_luma(video_path):
+    """Compute Frame-0 (t=0.00s) mean and p95 luma via zero-dep 1-frame gray ffmpeg pipe."""
+    cmd = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        "-i", video_path,
+        "-frames:v", "1",
+        "-vf", "scale='min(640,iw)':-2:flags=bilinear",
+        "-f", "rawvideo", "-pix_fmt", "gray", "-",
+    ]
+    raw = subprocess.check_output(cmd)
+    n = len(raw)
+    if n == 0:
+        return 0.0, 0.0
+    counts = [raw.count(v) for v in range(256)]
+    mean_luma = sum(v * c for v, c in enumerate(counts)) / float(n)
+    p95_target = int(math.ceil(0.95 * n))
+    acc = 0
+    p95_luma = 0.0
+    for v, c in enumerate(counts):
+        acc += c
+        if acc >= p95_target:
+            p95_luma = float(v)
+            break
+    return mean_luma, p95_luma
+
+
+def extract_frame0_poster(video_path, poster_path):
+    """Extract exact Frame 0 (t=0.00s) as a high-quality JPEG poster for Visual QA."""
+    out_dir = os.path.dirname(os.path.abspath(poster_path))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", video_path,
+        "-frames:v", "1",
+        "-q:v", "2",
+        poster_path,
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def _load_pil_font(size):
+    from PIL import ImageFont
+    for p in [
+        "/System/Library/Fonts/Menlo.ttc",
+        "/System/Library/Fonts/Helvetica.ttc",
+        "/System/Library/Fonts/SFNSMono.ttf",
+        "/Library/Fonts/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]:
+        if os.path.exists(p):
+            try:
+                return ImageFont.truetype(p, size)
+            except Exception:
+                pass
+    return ImageFont.load_default()
+
+
+def _cut_kind(c):
+    blob = " ".join(
+        str(c.get(k) or "") for k in ("clip_display", "cam_id", "shot_scale", "label")
+    ).lower()
+    if any(tok in blob for tok in ("split", "stack2", "triptych", "side2")):
+        return "SPLIT"
+    if "focal" in str(c.get("shot_scale") or "").lower() or "focal-push" in blob:
+        return "FOCAL"
+    return "STD"
+
+
+def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
+    """
+    Render paginated Cut-Boundary & Split QA contact sheets (<=12 cut-pairs/page).
+    Shows first frame (+0.05s) + mid frame (50%) of every key/sampled cut directly
+    from the rendered master compilation MP4.
+    """
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        sys.stderr.write("Warning: Pillow not installed; skipping --cut-qa-out contact sheet.\n")
+        return []
+
+    n_cuts = len(cuts)
+    if n_cuts == 0:
+        return []
+
+    # Always include Cut #0, last cut, every split/stack2 cut, and every FOCAL-PUSH cut.
+    # Include ALL cuts when <= 36; otherwise dense uniform sampling + all mandatory cuts.
+    if n_cuts <= 36:
+        selected = list(cuts)
+    else:
+        mandatory_idx = {0, n_cuts - 1}
+        for c in cuts:
+            if _cut_kind(c) in ("SPLIT", "FOCAL"):
+                mandatory_idx.add(c["index"])
+        target_n = max(len(mandatory_idx), 36)
+        step = (n_cuts - 1) / float(max(1, target_n - 1))
+        for k in range(target_n):
+            mandatory_idx.add(int(round(k * step)))
+        selected = [cuts[i] for i in sorted(mandatory_idx)]
+
+    tmp = tempfile.mkdtemp(prefix="cut_qa_")
+    try:
+        extracted = []
+        for c in selected:
+            t_start = c["start_frame"] / fps_float
+            dur = max(0.02, c["actual_dur_sec"])
+            t_first = min(max(0.0, total_dur - 0.03), t_start + min(0.05, dur * 0.25))
+            t_mid = min(max(0.0, total_dur - 0.03), t_start + dur * 0.50)
+
+            p_first = os.path.join(tmp, f"c{c['index']:04d}_in.jpg")
+            p_mid = os.path.join(tmp, f"c{c['index']:04d}_mid.jpg")
+            for ts, out_p in ((t_first, p_first), (t_mid, p_mid)):
+                cmd = [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-ss", f"{ts:.4f}", "-i", video_path,
+                    "-frames:v", "1", "-q:v", "2", out_p,
+                ]
+                subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if os.path.exists(p_first) and os.path.exists(p_mid):
+                extracted.append((c, t_start, p_first, p_mid))
+
+        if not extracted:
+            sys.stderr.write("Warning: --cut-qa-out extracted 0 cut frames.\n")
+            return []
+
+        with Image.open(extracted[0][2]) as sample:
+            sw, sh = sample.size
+        tile_w = 290 if sh >= sw else 360
+        tile_h = max(140, int(round(sh * (tile_w / float(sw)))))
+
+        pairs_per_row = 2
+        per_page = 12
+        pages = math.ceil(len(extracted) / per_page)
+        pad = 12
+        inner_gap = 6
+        pair_gap = 14
+        hdr_h = 30
+        banner_h = 46
+        pair_w = 2 * tile_w + inner_gap
+        pair_h = hdr_h + tile_h
+
+        font_banner = _load_pil_font(14)
+        font_hdr = _load_pil_font(13)
+        font_tag = _load_pil_font(12)
+
+        base, ext = os.path.splitext(cut_qa_out)
+        ext = ext or ".jpg"
+        out_dir = os.path.dirname(os.path.abspath(cut_qa_out))
+        if out_dir:
+            os.makedirs(out_dir, exist_ok=True)
+
+        written = []
+        for p in range(pages):
+            chunk = extracted[p * per_page : (p + 1) * per_page]
+            n_rows = math.ceil(len(chunk) / pairs_per_row)
+            sheet_w = pad * 2 + pairs_per_row * pair_w + (pairs_per_row - 1) * pair_gap
+            sheet_h = banner_h + pad * 2 + n_rows * pair_h + max(0, n_rows - 1) * pad
+            sheet = Image.new("RGB", (sheet_w, sheet_h), (14, 16, 20))
+            draw = ImageDraw.Draw(sheet)
+
+            draw.rectangle([0, 0, sheet_w, banner_h], fill=(24, 28, 36))
+            draw.line([(0, banner_h - 1), (sheet_w, banner_h - 1)], fill=(60, 68, 84), width=1)
+            pg_note = f" [Page {p + 1}/{pages}]" if pages > 1 else ""
+            banner_txt = (
+                f"CUT-BOUNDARY & SPLIT QA{pg_note}  |  {os.path.basename(video_path)}  |  "
+                f"Showing {len(extracted)}/{n_cuts} cuts (IN +0.05s | MID 50%)  |  Dashed line = y=10% head-slice zone"
+            )
+            draw.text((pad, 14), banner_txt, fill=(238, 242, 248), font=font_banner)
+
+            for idx, (c, t_start, p_first, p_mid) in enumerate(chunk):
+                col = idx % pairs_per_row
+                row = idx // pairs_per_row
+                px = pad + col * (pair_w + pair_gap)
+                py = banner_h + pad + row * (pair_h + pad)
+
+                kind = _cut_kind(c)
+                if c["index"] == 0:
+                    h_bg, h_fg = (26, 118, 64), (255, 255, 255)
+                elif kind == "SPLIT":
+                    h_bg, h_fg = (196, 128, 18), (16, 16, 16)
+                elif kind == "FOCAL":
+                    h_bg, h_fg = (24, 124, 158), (255, 255, 255)
+                else:
+                    h_bg, h_fg = (36, 42, 54), (232, 236, 244)
+
+                draw.rectangle([px, py, px + pair_w - 1, py + hdr_h - 1], fill=h_bg)
+                cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
+                scale_s = c["shot_scale"] or kind
+                out_sec = c["in_sec"] + c["actual_dur_sec"]
+                hdr_txt = (
+                    f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | {scale_s} | "
+                    f"in={c['in_sec']:.2f}..{out_sec:.2f}s"
+                )
+                draw.text((px + 6, py + 7), hdr_txt, fill=h_fg, font=font_hdr)
+
+                for sub_i, (fp, tag) in enumerate(((p_first, "IN +0.05s"), (p_mid, "MID 50%"))):
+                    fx = px + sub_i * (tile_w + inner_gap)
+                    fy = py + hdr_h
+                    with Image.open(fp) as im:
+                        resized = im.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
+                        sheet.paste(resized, (fx, fy))
+                    # Dashed y=10% head-slice check guide
+                    hy = fy + int(round(tile_h * 0.10))
+                    cur = fx
+                    while cur < fx + tile_w:
+                        draw.line([(cur, hy), (min(fx + tile_w, cur + 6), hy)], fill=(255, 115, 95), width=1)
+                        cur += 12
+                    tb = draw.textbbox((0, 0), tag, font=font_tag)
+                    tw_t, th_t = tb[2] - tb[0], tb[3] - tb[1]
+                    draw.rectangle([fx + 3, fy + tile_h - th_t - 9, fx + tw_t + 11, fy + tile_h - 3], fill=(0, 0, 0))
+                    draw.text((fx + 7, fy + tile_h - th_t - 7), tag, fill=(255, 235, 65), font=font_tag)
+
+            out_path = f"{base}_p{p + 1}{ext}" if pages > 1 else cut_qa_out
+            sheet.save(out_path, quality=90)
+            written.append(out_path)
+            print(f"Wrote Cut-QA sheet: {out_path} ({sheet.size[0]}x{sheet.size[1]}, {len(chunk)} cut-pair(s))")
+        return written
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Assemble a zero-drift beat-synced multi-fancam compilation MP4 with audio & QA."
@@ -255,10 +525,12 @@ def main():
     ap.add_argument("--bufsize", default="28M", help="Master x264 -bufsize (default: 28M)")
     ap.add_argument("--audio-bitrate", default="256k", help="AAC stereo bitrate (default: 256k)")
     ap.add_argument("--audio-offset", type=float, default=None, help="Audio start offset in seconds (default: 0.0 or JSON)")
-    ap.add_argument("--fade-in", type=float, default=None, help="Intro video fade-in seconds (default: 0.35 or JSON)")
+    ap.add_argument("--fade-in", type=float, default=None, help="Intro video fade-in seconds (default: 0.0 or JSON; keep 0.0 for Discord/HTML5 Frame-0 poster lock)")
     ap.add_argument("--fade-out", type=float, default=None, help="Outro video+audio fade-out seconds (default: 1.20 or JSON)")
-    ap.add_argument("--allow-adjacent", action="store_true", help="Allow consecutive cuts from the same cam_id")
-    ap.add_argument("--strict-qa", action="store_true", help="Exit non-zero if blackdetect finds unintended black frames")
+    ap.add_argument("--poster-out", default=None, help="Optional path (.jpg) to export exact Frame 0 (t=0.00s) poster thumbnail for Visual QA")
+    ap.add_argument("--cut-qa-out", default=None, help="Optional path (.jpg) to render paginated Cut-Boundary & Split QA contact sheet(s) (IN +0.05s & MID 50%% frames)")
+    ap.add_argument("--allow-adjacent", action="store_true", help="Allow consecutive cuts from the same cam_id or same file")
+    ap.add_argument("--strict-qa", action="store_true", help="Exit non-zero if blackdetect finds unintended black frames or Frame-0 luma guard fails")
     ap.add_argument("--keep-temp", action="store_true", help="Keep normalized temporary segment files for debugging")
     args = ap.parse_args()
 
@@ -283,7 +555,7 @@ def main():
         args.audio_offset if args.audio_offset is not None else meta.get("audio_offset", 0.0)
     )
     fade_in = float(
-        args.fade_in if args.fade_in is not None else meta.get("fade_in", 0.35)
+        args.fade_in if args.fade_in is not None else meta.get("fade_in", 0.0)
     )
     fade_out = float(
         args.fade_out if args.fade_out is not None else meta.get("fade_out", 1.20)
@@ -411,7 +683,33 @@ def main():
             f"{a['channels'] if a else 0}ch | Size: {mb:.2f} MB ({mbps:.2f} Mbps)"
         )
 
-        # Automatic blackdetect QA check
+        # Automatic in-memory Frame-0 (t=0.00s) luma guard + opt-in --poster-out
+        qa_failed = False
+        mean_luma, p95_luma = inspect_frame0_luma(args.output)
+        if mean_luma < 18.0 and p95_luma < 50.0:
+            if fade_in > 0:
+                print(
+                    f"Frame-0 Luma QA: mean={mean_luma:.1f}, p95={p95_luma:.1f} "
+                    f"(dark Frame 0 expected due to explicit fade_in={fade_in:.2f}s)"
+                )
+            else:
+                sys.stderr.write(
+                    f"Frame-0 Luma QA: WARNING — Frame 0 (t=0.00s) is dark/black "
+                    f"(mean_luma={mean_luma:.1f} < 18, p95_luma={p95_luma:.1f} < 50). "
+                    f"Discord/HTML5 embeds freeze on Frame 0; set Cut #0 in_sec to a bright poster frame!\n"
+                )
+                qa_failed = True
+        else:
+            print(f"Frame-0 Luma QA: PASS (mean={mean_luma:.1f}, p95={p95_luma:.1f})")
+
+        if args.poster_out:
+            extract_frame0_poster(args.output, args.poster_out)
+            print(f"Wrote Frame-0 poster: {args.poster_out}")
+
+        if args.cut_qa_out:
+            render_cut_qa_sheets(args.output, cuts, fps_float, out_info["duration"], args.cut_qa_out)
+
+        # Automatic blackdetect QA check (d=0.015 catches 1-frame 59.94fps gaps)
         all_black, unintended = run_blackdetect(args.output, out_info["duration"], fade_in, fade_out)
         if not unintended:
             print(
@@ -427,8 +725,10 @@ def main():
                     f"  - black_start={h['start']:.3f}s black_end={h['end']:.3f}s "
                     f"black_duration={h['duration']:.3f}s\n"
                 )
-            if args.strict_qa:
-                sys.exit(3)
+            qa_failed = True
+
+        if qa_failed and args.strict_qa:
+            sys.exit(3)
     finally:
         if args.keep_temp:
             print(f"Kept temporary directory: {tmp_dir}")

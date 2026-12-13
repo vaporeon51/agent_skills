@@ -9,6 +9,8 @@ Features:
 - C1-smooth cubic smoothstep keyframe pan/tilt via native ffmpeg crop expression
 - Native frame-preserving slow-mo (setpts + explicit -r) with optional minterpolate
 - Crisp Lanczos downscale + CAS sharpening + silent faststart H.264 MP4 output
+- Automatic in-memory Frame-0 (t=0.00s) luma guard + opt-in --poster-out JPEG export
+- Automatic post-render optical sharpness QA (FSNR, FFT_D, MSR on 15%/50%/85% frames)
 - Optional palette-optimized GIF (gifsicle) and animated WebP (gif2webp or libwebp)
 """
 import argparse
@@ -19,6 +21,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+sys.dont_write_bytecode = True
 
 ASPECTS = {
     "1:2": 0.5,
@@ -715,6 +719,83 @@ def export_webp(mp4_path, webp_path, gif_fps, gif_width, webp_quality=78):
     print(f"Wrote WebP: {webp_path} ({mb:.2f} MB)")
 
 
+def inspect_frame0_luma(video_path):
+    """Compute Frame-0 (t=0.00s) mean and p95 luma via zero-dep 1-frame gray ffmpeg pipe."""
+    cmd = [
+        "ffmpeg", "-hide_banner", "-loglevel", "error",
+        "-i", video_path,
+        "-frames:v", "1",
+        "-vf", "scale='min(640,iw)':-2:flags=bilinear",
+        "-f", "rawvideo", "-pix_fmt", "gray", "-",
+    ]
+    raw = subprocess.check_output(cmd)
+    n = len(raw)
+    if n == 0:
+        return 0.0, 0.0
+    counts = [raw.count(v) for v in range(256)]
+    mean_luma = sum(v * c for v, c in enumerate(counts)) / float(n)
+    p95_target = int(math.ceil(0.95 * n))
+    acc = 0
+    p95_luma = 0.0
+    for v, c in enumerate(counts):
+        acc += c
+        if acc >= p95_target:
+            p95_luma = float(v)
+            break
+    return mean_luma, p95_luma
+
+
+def extract_frame0_poster(video_path, poster_path):
+    """Extract exact Frame 0 (t=0.00s) as a high-quality JPEG poster for Visual QA."""
+    out_dir = os.path.dirname(os.path.abspath(poster_path))
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", video_path,
+        "-frames:v", "1",
+        "-q:v", "2",
+        poster_path,
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def evaluate_rendered_optical_qa(video_path, duration):
+    """Compute median optical sharpness (FSNR, FFT_D, MSR) on 15%/50%/85% frames of rendered clip."""
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    if script_dir not in sys.path:
+        sys.path.insert(0, script_dir)
+    try:
+        import probe_fancams
+    except Exception as exc:
+        sys.stderr.write(f"Warning: Optical QA skipped (probe_fancams/scipy unavailable: {exc}).\n")
+        return None
+
+    dur = max(0.0, float(duration))
+    fracs = (0.15, 0.50, 0.85)
+    ts_list = [max(0.0, min(max(0.0, dur - 0.05), dur * f)) for f in fracs]
+
+    tmp = tempfile.mkdtemp(prefix="render_optqa_")
+    try:
+        frame_metrics = []
+        for idx, ts in enumerate(ts_list):
+            out_jpg = os.path.join(tmp, f"opt_{idx}.jpg")
+            cmd = [
+                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                "-ss", f"{ts:.3f}", "-i", video_path,
+                "-frames:v", "1", "-q:v", "2", out_jpg,
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            if res.returncode == 0 and os.path.exists(out_jpg) and os.path.getsize(out_jpg) > 0:
+                frame_metrics.append(probe_fancams.analyze_frame_optical(out_jpg))
+        if not frame_metrics:
+            return None
+        agg = probe_fancams.aggregate_frame_metrics(frame_metrics)
+        return agg["fsnr"], agg["fft_d"], agg["msr"]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Render a smoothly tracked, polished, looping vertical/portrait MP4 clip from a 4K fancam slice."
@@ -779,6 +860,12 @@ def main():
         help="Fail with exit code 2 if digital upscale factor exceeds 1.15x (prevents soft upscaled crops)",
     )
     ap.add_argument(
+        "--min-fsnr",
+        type=float,
+        default=0.0,
+        help="Optional post-render optical sharpness floor (exits non-zero if rendered clip FSNR < threshold; default: 0.0 = warn only)",
+    )
+    ap.add_argument(
         "--speed",
         type=float,
         default=1.0,
@@ -797,6 +884,11 @@ def main():
     ap.add_argument("--webp", action="store_true", help="Also export animated WebP via gif2webp alongside MP4")
     ap.add_argument("--gif-fps", type=int, default=20, help="FPS for optional GIF/WebP export (default: 20)")
     ap.add_argument("--gif-width", type=int, default=360, help="Width in px for optional GIF/WebP export (default: 360)")
+    ap.add_argument(
+        "--poster-out",
+        default=None,
+        help="Optional path (.jpg) to export exact Frame 0 (t=0.00s) poster thumbnail for Visual QA",
+    )
     ap.add_argument("--dry-run", action="store_true", help="Print computed crop box and ffmpeg command without running")
     args = ap.parse_args()
 
@@ -946,6 +1038,38 @@ def main():
         print("Warning: bitrate < 1.5 Mbps; consider lower --crf or higher --out-height.")
     if rmb > 20.0:
         print("Warning: file exceeds 20 MB (Imgur/Discord cap); consider --quality 720p or lower --maxrate.")
+
+    # Automatic in-memory Frame-0 (t=0.00s) luma guard (catches black/muddy Discord preview thumbnails)
+    mean_luma, p95_luma = inspect_frame0_luma(args.output)
+    print(f"Frame-0 luma: mean={mean_luma:.1f}, p95={p95_luma:.1f}")
+    if mean_luma < 18.0 and p95_luma < 50.0:
+        sys.stderr.write(
+            f"WARNING: Frame 0 (t=0.00s) is dark/black (mean_luma={mean_luma:.1f} < 18, "
+            f"p95_luma={p95_luma:.1f} < 50) — Discord/HTML5 embeds freeze on Frame 0; "
+            f"adjust --start to a bright, sharp, unobstructed poster frame.\n"
+        )
+    if args.poster_out:
+        extract_frame0_poster(args.output, args.poster_out)
+        print(f"Wrote Frame-0 poster: {args.poster_out}")
+
+    # Post-render optical sharpness QA (15%, 50%, 85% frames)
+    opt_res = evaluate_rendered_optical_qa(args.output, rdur)
+    if opt_res is not None:
+        fsnr, fft_d, msr = opt_res
+        print(f"Optical QA: FSNR={fsnr:.1f} FFT_D={fft_d:.3f} MSR={msr:.2f}")
+        if fsnr < 20.0 or fft_d < 0.025:
+            sys.stderr.write(
+                f"WARNING: Soft/pixelated render (FSNR={fsnr:.1f}, FFT_D={fft_d:.3f}, MSR={msr:.2f}) — "
+                f"pick a sharper 4K source (PASS FSNR>=35) or reduce crop magnification.\n"
+            )
+        if args.min_fsnr > 0.0 and fsnr < args.min_fsnr:
+            sys.stderr.write(
+                f"ERROR: Rendered clip FSNR={fsnr:.1f} is below --min-fsnr {args.min_fsnr:.1f}.\n"
+            )
+            sys.exit(3)
+    elif args.min_fsnr > 0.0:
+        sys.stderr.write("ERROR: --min-fsnr was requested, but optical QA could not run (install numpy, scipy, Pillow).\n")
+        sys.exit(3)
 
     base = os.path.splitext(args.output)[0]
     if args.gif:
