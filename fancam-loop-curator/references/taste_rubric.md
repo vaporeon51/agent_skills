@@ -99,7 +99,7 @@ Score every candidate `3.5–9.0s` window before downloading 4K slices.
 - **`+5`**: Optimal speed/FPS choice (60fps realtime for bounce/stride/smiles; smooth `0.50x–0.75x` native slow-mo for turns/whips/arches).
 
 ### C. Framing, Outfit & Visual Polish (`0–20 pts`)
-- **`+7`**: Focal-zone-adapted portrait/square crop (`9:16`/`1:2`, `2:3`/`3:4`/`4:5`, or `1:1`) filling `>=70%` of frame height; `2–6%` headroom; **zero joint chops** (never slice knees, elbows, wrists, ankles, or chin).
+- **`+7`**: Focal-zone-adapted portrait/square crop (`9:16`/`1:2`, `2:3`/`3:4`/`4:5`, or `1:1`) filling `>=70%` of frame height; `2–6%` headroom; **zero joint chops** (never slice knees, elbows, wrists, ankles, or chin); **dynamic gimbal centering** keeping the torso centerline inside the middle **`35%–65%` horizontal band** across all frames (`F01–F16`).
 - **`+5`**: Outfit texture/skin contrast & clean stage lighting (clear subject-to-backdrop separation; no washout or dark shadow burying the face).
 - **`+5`**: **100% solo isolation** (zero co-member cutting across silhouette; **hard avoid** male dancers in foreground).
 - **`+3`**: Crisp 4K-downsampled sharpness & healthy bitrate (`>=2.0 Mbps` at 480p, `>=5–10 Mbps` at 720p/1080p).
@@ -113,6 +113,7 @@ Score every candidate `3.5–9.0s` window before downloading 4K slices.
 - **`-25`**: Burned-in subtitles, YouTube titles, channel watermarks, or promotional text.
 - **`-25`**: Arms, elbows, mic, or hair blob blocking face or primary focal zone for `>25%` of frames.
 - **`-20`**: Male backup dancer or cropped co-member intruding in foreground / splitting focus.
+- **`-20`**: **Off-center / static-crop edge-hugging** — torso pushed outside the `35%–65%` horizontal center band with `>30%` empty stage opposite (automatic Visual QA fail; fix with `--auto-track`).
 - **`-15`**: Abrupt cut *before* peak payoff settles, OR bloated `>10–15s` duration padded with filler steps.
 
 ---

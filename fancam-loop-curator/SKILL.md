@@ -69,12 +69,12 @@ A clip **only passes** if its first `0.0–0.5s` immediately delivers **ALL THRE
 
 ## 3. Prerequisites & Portable Setup
 
-- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow` (`pip install Pillow`, or run via `uv run --with pillow python3`).
+- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow` and `numpy` (`pip install Pillow numpy`, or run via `uv run --with pillow --with numpy python3`).
 - **Optional tools** (only needed for `--gif` / `--webp`): `gifsicle` for lossy GIF optimization; `gif2webp` for animated WebP on builds where `ffmpeg` lacks `libwebp`.
 - **Why these scripts work across minimal `ffmpeg` builds**: Many packaged `ffmpeg` builds (e.g., Homebrew or minimal Linux builds) omit `libfreetype`/`drawtext`, `subtitles`, and `libwebp`.
-  - Never rely on ffmpeg `drawtext` — [`scripts/make_grid.py`](./scripts/make_grid.py) uses `ffmpeg` + `Pillow` for portable timestamped grids.
-  - [`scripts/render_clip.py`](./scripts/render_clip.py) routes `--webp` through `gif2webp` when available (falling back to `ffmpeg -c:v libwebp`) and optimizes `--gif` with `gifsicle` if installed.
-- **Shell variables** (use any Python 3 environment that has `Pillow` installed):
+  - Never rely on ffmpeg `drawtext` — [`scripts/make_grid.py`](./scripts/make_grid.py) uses `ffmpeg` + `Pillow` for portable timestamped grids and precision coordinate rulers.
+  - [`scripts/render_clip.py`](./scripts/render_clip.py) uses `ffmpeg` + `numpy` for `--auto-track` gimbal subject tracking, routes `--webp` through `gif2webp` when available (falling back to `ffmpeg -c:v libwebp`), and optimizes `--gif` with `gifsicle` if installed.
+- **Shell variables** (use any Python 3 environment that has `Pillow` and `numpy` installed):
   ```bash
   PY="${PY:-python3}"
   SKILL="<path/to/fancam-loop-curator>"
@@ -114,7 +114,7 @@ Inspect `$WORK/coarse*.jpg` with your vision tool (`read_file`) to scan the enti
 ### Step 2 — Candidate Triage (`>=75/100`) & Dense 4fps Micro-Grids
 Score promising `4–9s` windows against the **100-Point Scoring Checklist** in [taste_rubric.md](./references/taste_rubric.md). Pick **3–5 complementary `>=75/100` moments** (distinct hooks/angles — avoid duplicate chorus repeats).
 
-For each shortlisted moment, render a dense `4 fps` micro-grid (`~0.3s` each) with `--guides` (draws subtle `0.25 / 0.50 / 0.75` edge ticks so you can read exact `cx:cy` tracking coordinates):
+For each shortlisted moment, render a dense `4 fps` micro-grid (`~0.3s` each) with `--guides` (draws crisp `0.1`-increment edge ticks, `0.05` half-ticks, and `1..9` numeric coordinate rulers on the top and left borders so you can read anchor `cx:cy` values to `±0.01` precision):
 ```bash
 $PY "$SKILL/scripts/make_grid.py" "$WORK/proxy_480p.mp4" "$WORK/micro_1" \
   --mode micro --start 136 --duration 9 --guides
@@ -122,7 +122,9 @@ $PY "$SKILL/scripts/make_grid.py" "$WORK/proxy_480p.mp4" "$WORK/micro_1" \
 Inspect `$WORK/micro_1.jpg` to lock:
 1. Exact **Beat-In** and **Beat-Out** timestamps (`±0.25s` precision).
 2. Target **aspect ratio** (`9:16`, `1:2`, `2:3`, `3:4`, `4:5`, or `1:1`) and `--crop-h` (`0.65–0.92`).
-3. 2–5 normalized center **tracking keyframes** (`t_rel:cx:cy`, where `t_rel=0` is your clip's start) keeping the subject centered and co-members/dancers cropped out.
+3. **Anchor seed keyframe(s)** (`t_rel:cx:cy`, where `t_rel=0` is your clip's start) for `--auto-track`:
+   - **Solo / uncrowded shot**: a single opening anchor (`0:cx:cy`) suffices — `--auto-track` follows the performer's torso automatically across every step, turn, and hip sway.
+   - **Crowded group stage / crossing co-members**: provide **2–3 sparse guide anchors** (e.g., start, mid-clip, end: `0.0:cx0:cy0,1.8:cx1:cy1,3.6:cx2:cy2`) so bidirectional tracking stays strictly locked onto your target performer and never hijacks onto a passing co-member.
 
 ### Step 3 — Fast Section-Only 4K60 MP4 Slice Download (`~5–7s`, `~30 MB`)
 Download **only** the padded window (`±1–2s` around your chosen timestamps) in 4K60 MP4:
@@ -136,15 +138,19 @@ yt-dlp -q --no-warnings \
 - **CRITICAL**: Do **NOT** pass `--force-keyframes-at-cuts` (wastes ~29s re-encoding 4K; Step 4 trims frame-accurately).
 - *Offset check*: If your slice starts at `02:16` (`136.0s`) and your clip starts at `138.40s`, then `--start` inside `slice_1.mp4` is `2.40` (verify exact slice alignment with a quick micro-grid on `slice_1.mp4` if unsure).
 
-### Step 4 — Smooth Tracked Crop, Native Slow-Mo & Polish Render
-Run [`scripts/render_clip.py`](./scripts/render_clip.py) (auto-handles both `3840x2160` horizontal 4K and `2160x3840` vertical 4K):
+### Step 4 — Automatic Smooth Gimbal Tracking, Native Slow-Mo & Polish Render
+Run [`scripts/render_clip.py`](./scripts/render_clip.py) with **`--auto-track`** (the recommended default for **all** moving subjects and **all** `16:9` horizontal fancams — never rely on a static crop or 2–3 eyeballed keyframes when a performer steps, leans, or turns):
 ```bash
 $PY "$SKILL/scripts/render_clip.py" "$WORK/slice_1.mp4" "$WORK/out/clip_01.mp4" \
   --start 2.40 --duration 4.10 \
   --aspect 9:16 --crop-h 0.88 \
-  --keyframes "0.0:0.49:0.50,2.0:0.52:0.49,4.1:0.50:0.50" \
-  --speed 0.60 --quality 720p
+  --keyframes "0.0:0.49:0.50,2.0:0.54:0.50,4.1:0.48:0.50" \
+  --auto-track --speed 0.60 --quality 720p
 ```
+- **How `--auto-track` works**: Extracts a fast `10 fps` `480px` analysis pass (`<0.5s`), tracks the performer's torso/upper-body bidirectionally from your `--keyframes` anchor seed(s) using Gaussian-weighted normalized cross-correlation + foreground torso-centerline refinement, applies zero-phase Gaussian gimbal smoothing (`--track-smooth`, default `0.30s` X / `0.45s` Y), and emits a dense piecewise-linear native `ffmpeg` 4K crop curve evaluated in pre-slowmo source time.
+  - Add `--track-lock-y` if vertical framing is already locked and you want horizontal-only gimbal tracking.
+  - Add `--track-debug "$WORK/track_01.jpg"` to inspect the tracked crop box overlaid on 16 source frames whenever debugging tricky lighting or crowded stages.
+  - Omit `--auto-track` only for genuinely locked-down stationary camera shots where manual smoothstep `--keyframes` are already dead-center.
 - **Quality presets**:
   - `--quality 720p` *(recommended default)*: `720x1280` (for 9:16), CRF 18, `maxrate 10M` -> `~5–9 MB`, ultra-crisp, well under Imgur/Discord `20 MB` caps.
   - `--quality 1080p`: `1080x1920`, CRF 19, `maxrate 12M` -> master fidelity `<=12 MB`.
@@ -153,16 +159,17 @@ $PY "$SKILL/scripts/render_clip.py" "$WORK/slice_1.mp4" "$WORK/out/clip_01.mp4" 
 - **Optional `--minterpolate` caveat**: Only add `--minterpolate` if the user explicitly wants 60fps `0.50x` slow-mo **AND** the backdrop is clean dark bokeh (it is 10x slower and creates motion-vector halos on fast hands over LED grids).
 - **Optional GIF/WebP**: Silent H.264 MP4 is the mandatory default. Only pass `--gif` / `--webp` on explicit request (defaults to `20fps`, `360px` wide + `gifsicle -O3 --lossy=35` / `gif2webp` to avoid 40 MB bloat).
 
-### Step 5 — Mandatory 16-Frame Visual QA Strip & Iteration
-**Never deliver a clip without inspecting its rendered frames.** Generate a 4x4 16-frame Visual QA strip spanning `F01` (`0.00s`) through `F16` (final frame):
+### Step 5 — Mandatory 16-Frame Visual QA Strip & Strict Centering Gate
+**Never deliver a clip without inspecting its rendered frames.** Generate a 4x4 16-frame Visual QA strip spanning `F01` (`0.00s`) through `F16` (final frame) — `--mode qa` automatically draws subtle `35% / 50% / 65%` horizontal centering ticks on top and bottom edges so centering drift jumps out immediately:
 ```bash
 $PY "$SKILL/scripts/make_grid.py" "$WORK/out/clip_01.mp4" "$WORK/qa_01" --mode qa
 ```
 Inspect `$WORK/qa_01.jpg` with `read_file` and verify every item:
-1. **Frames `F01–F03`**: Pass the 0.5-Second Scroll-Stopper Test (no blink, no arm occlusion, instant hook).
-2. **All 16 frames**: Zero co-member/dancer intrusions creeping into left/right/bottom edges, zero joint chops, subject centered cleanly throughout smoothstep pans.
-3. **Final frames `F14–F16`**: Climax fully settles (`0.35–0.60s` hold) and loops cleanly back into `F01`.
-4. **If any defect appears** (e.g., dancer head poking into bottom-left 10%): adjust `--keyframes` (shift `cx` by `±0.025`), tighten `--crop-h` (e.g. `0.88 -> 0.82`), or trim `--start`/`--duration`, then re-render and re-QA until spotless.
+1. **Strict Centering & Dynamic Tracking QA Gate**: The performer's torso centerline must remain inside the middle **`35%–65%` horizontal band** (between the green edge ticks) across **all 16 frames `F01–F16`**. Any frame pushing the performer into a left/right edge with **`>30%` empty stage opposite** is an **automatic QA FAIL** — enable `--auto-track`, add/adjust a sparse guide anchor at the drifting timestamp, or tighten `--track-smooth` (e.g. `0.22`), then re-render.
+2. **Frames `F01–F03`**: Pass the 0.5-Second Scroll-Stopper Test (no blink, no arm occlusion, instant hook).
+3. **All 16 frames**: Zero co-member/dancer intrusions creeping into left/right/bottom edges, zero joint chops, clean `2–6%` headroom.
+4. **Final frames `F14–F16`**: Climax fully settles (`0.35–0.60s` hold) and loops cleanly back into `F01`.
+5. **If any defect appears** (e.g., off-center drift, edge-hugging, or dancer head poking into bottom-left 10%): refine `--keyframes` guide anchors with `--auto-track` (check `--track-debug` if needed), tighten `--crop-h` (e.g. `0.88 -> 0.82`), or trim `--start`/`--duration`, then re-render and re-QA until spotless.
 
 ### Step 6 — Clean Up Temporary Files
 Move/present the verified final `.mp4` (and optional `.gif`/`.webp`) outputs to the user's requested output folder, then remove large temporary proxies, 4K slices, and scratch grids:

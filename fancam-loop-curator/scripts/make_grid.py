@@ -93,18 +93,73 @@ def fmt_ts(sec, dense=False):
     return f"{m}:{s:02d} ({int(round(sec))}s)"
 
 
-def draw_guides(draw, x, y, tw, th):
-    """Draw subtle 0.25 / 0.50 / 0.75 edge tick marks for fast cx/cy estimation."""
-    tick = max(6, min(tw, th) // 24)
-    for frac, color in [(0.25, (140, 220, 255)), (0.50, (255, 100, 100)), (0.75, (140, 220, 255))]:
+def draw_guides(draw, x, y, tw, th, ruler_font):
+    """Draw 0.1-increment edge ticks (plus 0.05 half-ticks) and compact 1..9 labels on top & left borders."""
+    major_tick = max(6, min(tw, th) // 24)
+    minor_tick = max(3, major_tick // 2)
+
+    # Subtle 0.05 half-ticks on all four borders
+    for k in range(1, 20, 2):
+        frac = k / 20.0
         px = x + int(round(tw * frac))
         py = y + int(round(th * frac))
+        col = (180, 210, 230)
+        draw.line([(px, y), (px, y + minor_tick)], fill=col, width=1)
+        draw.line([(px, y + th - minor_tick), (px, y + th)], fill=col, width=1)
+        draw.line([(x, py), (x + minor_tick, py)], fill=col, width=1)
+        draw.line([(x + tw - minor_tick, py), (x + tw, py)], fill=col, width=1)
+
+    # 0.1..0.9 major ticks + compact numeric labels (1..9) on top & left borders
+    for k in range(1, 10):
+        frac = k / 10.0
+        px = x + int(round(tw * frac))
+        py = y + int(round(th * frac))
+        is_mid = (k == 5)
+        color = (255, 95, 95) if is_mid else (110, 230, 255)
+        tlen = major_tick + (3 if is_mid else 0)
+        w = 2 if is_mid else 1
+
         # Top & bottom X ticks
-        draw.line([(px, y), (px, y + tick)], fill=color, width=1)
-        draw.line([(px, y + th - tick), (px, y + th)], fill=color, width=1)
+        draw.line([(px, y), (px, y + tlen)], fill=color, width=w)
+        draw.line([(px, y + th - tlen), (px, y + th)], fill=color, width=w)
         # Left & right Y ticks
-        draw.line([(x, py), (x + tick, py)], fill=color, width=1)
-        draw.line([(x + tw - tick, py), (x + tw, py)], fill=color, width=1)
+        draw.line([(x, py), (x + tlen, py)], fill=color, width=w)
+        draw.line([(x + tw - tlen, py), (x + tw, py)], fill=color, width=w)
+
+        digit = str(k)
+        bbox = draw.textbbox((0, 0), digit, font=ruler_font)
+        dw, dh = bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+        # Top border numeric label (centered just below tick)
+        tx = max(x + 1, min(x + tw - dw - 2, px - dw // 2))
+        ty = y + tlen + 1
+        draw.rectangle([tx - 1, ty - 1, tx + dw + 1, ty + dh + 1], fill=(0, 0, 0))
+        draw.text((tx, ty - bbox[1]), digit, fill=color, font=ruler_font)
+
+        # Left border numeric label (centered just right of tick)
+        lx = x + tlen + 2
+        ly = max(y + 1, min(y + th - dh - 2, py - dh // 2))
+        draw.rectangle([lx - 1, ly - 1, lx + dw + 1, ly + dh + 1], fill=(0, 0, 0))
+        draw.text((lx, ly - bbox[1]), digit, fill=color, font=ruler_font)
+
+
+def draw_center_guides(draw, x, y, tw, th):
+    """Draw non-intrusive 35% / 50% / 65% top & bottom centering ticks for Visual QA."""
+    tick = max(7, min(tw, th) // 26)
+    for frac, color, extra in [
+        (0.35, (80, 235, 160), 0),
+        (0.50, (255, 95, 95), 3),
+        (0.65, (80, 235, 160), 0),
+    ]:
+        px = x + int(round(tw * frac))
+        tlen = tick + extra
+        # 1px dark halo for legibility on both bright and dark stage backdrops
+        draw.line([(px - 1, y), (px - 1, y + tlen)], fill=(0, 0, 0), width=1)
+        draw.line([(px + 1, y), (px + 1, y + tlen)], fill=(0, 0, 0), width=1)
+        draw.line([(px, y), (px, y + tlen)], fill=color, width=1)
+        draw.line([(px - 1, y + th - tlen), (px - 1, y + th)], fill=(0, 0, 0), width=1)
+        draw.line([(px + 1, y + th - tlen), (px + 1, y + th)], fill=(0, 0, 0), width=1)
+        draw.line([(px, y + th - tlen), (px, y + th)], fill=color, width=1)
 
 
 def extract_qa_frames(video, tmp, n_frames, tile_w):
@@ -177,7 +232,12 @@ def main():
     ap.add_argument(
         "--guides",
         action="store_true",
-        help="Draw subtle 0.25/0.50/0.75 edge tick marks to aid cx:cy crop keyframe estimation",
+        help="Draw 0.1-increment edge ticks (plus 0.05 half-ticks) and 1..9 coordinate ruler labels on top/left borders",
+    )
+    ap.add_argument(
+        "--no-center-guides",
+        action="store_true",
+        help="Disable default 35%%/50%%/65%% horizontal centering ticks in --mode qa",
     )
     args = ap.parse_args()
 
@@ -215,6 +275,7 @@ def main():
         per_page = cols * rows
         pages = math.ceil(len(files) / per_page)
         font = load_font(max(13, tw // 18))
+        ruler_font = load_font(max(9, tw // 32))
 
         for p in range(pages):
             chunk_files = files[p * per_page : (p + 1) * per_page]
@@ -229,11 +290,16 @@ def main():
                     y = (idx // cols) * th
                     sheet.paste(im, (x, y))
                 if args.guides:
-                    draw_guides(draw, x, y, tw, th)
+                    draw_guides(draw, x, y, tw, th, ruler_font)
+                elif args.mode == "qa" and not args.no_center_guides:
+                    draw_center_guides(draw, x, y, tw, th)
                 bbox = draw.textbbox((0, 0), label, font=font)
                 lw, lh = bbox[2] - bbox[0], bbox[3] - bbox[1]
-                draw.rectangle([x + 3, y + 3, x + lw + 11, y + lh + 9], fill=(0, 0, 0))
-                draw.text((x + 7, y + 5), label, fill=(255, 235, 60), font=font)
+                # Offset timestamp slightly when full ruler is active so top/left 1..9 labels stay unobstructed
+                tx_off = 18 if args.guides else 3
+                ty_off = 20 if args.guides else 3
+                draw.rectangle([x + tx_off, y + ty_off, x + tx_off + lw + 8, y + ty_off + lh + 6], fill=(0, 0, 0))
+                draw.text((x + tx_off + 4, y + ty_off + 2), label, fill=(255, 235, 60), font=font)
 
             out_path = f"{args.out_prefix}_p{p + 1}.jpg" if pages > 1 else f"{args.out_prefix}.jpg"
             sheet.save(out_path, quality=88)
