@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -547,7 +548,7 @@ def _run_ytdlp_probe(url, safe_id, frames_dir, timestamps, min_height, cookies, 
 
 def probe_one_youtube(item, idx, frames_dir, timestamps, min_height, min_fps, cookies, stagger):
     if stagger > 0 and idx > 0:
-        time.sleep(min(idx, 6) * stagger)
+        time.sleep(random.uniform(stagger, stagger * 1.7))
 
     t_start = time.time()
     vid_id, url = extract_video_id_from_url(item["url"])
@@ -668,15 +669,16 @@ def render_triage_sheets(results, triage_out, min_height, min_fps):
     per_page = 10 if n_total > 12 else max(1, n_total)
     pages = math.ceil(n_total / per_page) if n_total else 1
 
-    # Row geometry
+    # Row geometry (dynamically 2 or 3 full-frame slots so 2-frame YouTube probes have zero empty gap)
+    n_slots = max(2, min(3, max((len(r.get("frames", [])) for r in sorted_res), default=2)))
     pad = 12
-    slot_w = 420
+    slot_w = 540 if n_slots == 2 else 420
     slot_h = 360
     zoom_sz = 360
     hdr_h = 38
     row_h = hdr_h + slot_h + pad
     banner_h = 46
-    sheet_w = pad + 3 * (slot_w + pad) + zoom_sz + pad  # 1692px
+    sheet_w = pad + n_slots * (slot_w + pad) + zoom_sz + pad  # 1476px (2 slots) or 1692px (3 slots)
 
     font_banner = load_font(15)
     font_badge = load_font(15)
@@ -761,8 +763,8 @@ def render_triage_sheets(results, triage_out, min_height, min_fps):
                 )
 
             img_y = ry + hdr_h
-            # Render up to 3 full-frame probes
-            for s_i in range(3):
+            # Render full-frame probes (2 or 3 slots)
+            for s_i in range(n_slots):
                 sx = pad + s_i * (slot_w + pad)
                 draw.rectangle([sx, img_y, sx + slot_w, img_y + slot_h], fill=(12, 14, 18))
                 if s_i < len(frames) and os.path.exists(frames[s_i]):
@@ -794,8 +796,8 @@ def render_triage_sheets(results, triage_out, min_height, min_fps):
                 else:
                     draw.text((sx + 150, img_y + 170), "(no frame)", fill=(95, 102, 118), font=font_meta)
 
-            # 4th panel: 1:1 NATIVE-PIXEL 360x360 subject zoom
-            zx = pad + 3 * (slot_w + pad)
+            # Rightmost panel: 1:1 NATIVE-PIXEL 360x360 subject zoom
+            zx = pad + n_slots * (slot_w + pad)
             if zoom_crop is not None:
                 sheet.paste(zoom_crop, (zx, img_y))
                 draw.rectangle([zx, img_y, zx + zoom_sz - 1, img_y + zoom_sz - 1], outline=(0, 225, 255), width=2)
@@ -825,10 +827,10 @@ def main():
     ap.add_argument(
         "--timestamps",
         default=None,
-        help="Comma-separated probe timestamps in seconds (default: '30,70,110' for YouTube; auto 25%%/50%%/75%% for --local)",
+        help="Comma-separated probe timestamps in seconds (default: '45,105' for YouTube to stay polite; auto 25%%/50%%/75%% for --local)",
     )
-    ap.add_argument("--workers", type=int, default=2, help="Parallel probe workers (default: 2; keep <=2 for polite anonymous probing)")
-    ap.add_argument("--stagger", type=float, default=2.5, help="Polite stagger seconds between YouTube launches (default: 2.5)")
+    ap.add_argument("--workers", type=int, default=1, help="Parallel probe workers (default: 1 sequential for anonymous daily safety; use <=2 with cookies)")
+    ap.add_argument("--stagger", type=float, default=3.5, help="Base polite jitter seconds between YouTube probes, randomized 1.0x-1.7x (default: 3.5)")
     ap.add_argument("--no-cookies", action="store_true", default=True, help="Pass --no-cookies to yt-dlp (default: True)")
     ap.add_argument("--cookies", default=None, help="Optional path to user-exported Netscape cookies.txt (overrides --no-cookies)")
     ap.add_argument("--min-height", type=int, default=2160, help="Minimum short-edge resolution in px for PASS/WARN (default: 2160)")
@@ -857,7 +859,7 @@ def main():
     os.makedirs(frames_dir, exist_ok=True)
     triage_out = args.triage_out or os.path.join(out_dir, "triage_sheet.jpg")
 
-    yt_ts = explicit_ts if explicit_ts is not None else [30.0, 70.0, 110.0]
+    yt_ts = explicit_ts if explicit_ts is not None else [45.0, 105.0]
     workers = max(1, args.workers)
     results = []
 

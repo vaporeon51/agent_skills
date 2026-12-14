@@ -35,7 +35,7 @@ Instead of forcing one rigid template onto every song, deliberately set **6 orth
 ### Shot-Scale Vocabulary, Optical Source Lock & No-Slice Anatomy Rule
 Unlike standalone loops in `fancam-loop-curator` (which require tight `3–9s` loop closure and default strictly to face-anchored framing), compilation clips serve a continuous musical timeline under three hard physical rules:
 - **No loop-closure requirement**: Clips do not need end-to-start loop symmetry — prioritize clean musical entry, uninterrupted physical peaks, and decisive phrasing exits.
-- **Wide-Probe Optical Source Lock (`probe_fancams.py`)**: Probe 20–30 candidate URLs before full downloads and inspect `triage_sheet.jpg` (`1:1 NATIVE 360px` zoom insets):
+- **Wide-Probe Optical Source Lock (`probe_fancams.py`)**: Pre-filter via `--flat-playlist`, then probe 15–20 candidate URLs sequentially (`--workers 1 --stagger 3.5`) before full downloads and inspect `triage_sheet.jpg` (`1:1 NATIVE 360px` zoom insets):
   - **`PASS` (`FSNR >= 35, FFT_D >= 0.040`, clean lighting)**: Approved for **ALL scales** (`MACRO-POV`, `BUST-CU`, `HERO-3Q`, `FOCAL-PUSH`). Prefer DSLR/mirrorless close-up fansite 4K60 over hazy broadcast cams.
   - **`WARN` (`FSNR 20–35` or hazy `P5 >= 38`)**: Strictly **`HERO-3Q` downscaled `>=1.6x` ONLY** — ban tight crops!
   - **`REJECT` (soft `FSNR < 20`/`FFT_D < 0.025`, backlit `DK% >= 65%`, `<2160p`/`<50fps`, or modest/cute outfits)**: Discard immediately on sight.

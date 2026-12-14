@@ -22,7 +22,7 @@
 
 Source bitrate does **not** measure optical sharpness (soft/hazy broadcast or handheld 4K streams at `17–20 Mbps` smear into mush at 1:1, while crisp DSLR/mirrorless fansite 4K60 streams at `6–18 Mbps` hold razor-sharp hair/skin detail). Raw Laplacian/Sobel metrics also get fooled by periodic dot-matrix LED stage walls.
 
-`scripts/probe_fancams.py` computes LED-wall-filtered `256×256` subject-tile optical metrics (median of 3 native-4K frames inside center ROI `x=[0.25..0.75], y=[0.15..0.80]`, preferring YCbCr skin tiles, p75 across tiles) and outputs sorted `triage_sheet.jpg` sheets with `1:1 NATIVE 360px` zoom insets:
+`scripts/probe_fancams.py` computes LED-wall-filtered `256×256` subject-tile optical metrics (median of native-4K probe frames — 2 frames `45s,105s` by default for polite YouTube probing, 3 frames `25%/50%/75%` for `--local` — inside center ROI `x=[0.25..0.75], y=[0.15..0.80]`, preferring YCbCr skin tiles, p75 across tiles) and outputs sorted `triage_sheet.jpg` sheets with `1:1 NATIVE 360px` zoom insets:
 
 | Verdict | Exact Empirical Gate | Permitted Shot Scales |
 |---|---|---|
@@ -31,7 +31,7 @@ Source bitrate does **not** measure optical sharpness (soft/hazy broadcast or ha
 | **`REJECT`** *(Red)* | `<2160p` or `<50fps` OR backlit/crushed (`DK% >= 0.65` AND (`SKN_Y < 60` OR (`FG50 < 30` AND `BG75 > 1.5*FG50`))) OR soft/noisy (`FSNR < 20.0` OR `FFT_D < 0.025` OR (`MSR < 1.16` AND `FSNR < 25.0`)) | **Discard immediately** before downloading full videos. Also discard modest/cute outfits on sight from `triage_sheet.jpg`. |
 
 - **Prefer DSLR/mirrorless close-up fansite 4K60** (`PASS`) over hazy broadcast cams.
-- **Wide-Probe → Hard-Gate**: Probe 20–30 candidate URLs first (`~90s` with `--workers 3 --stagger 1.5`), then download only surviving `PASS` (and selectively `WARN` for wide `HERO-3Q`) sources.
+- **Wide-Probe → Hard-Gate**: Pre-filter candidates via `--flat-playlist` first, then probe **15–20 candidate URLs** sequentially (`--workers 1 --stagger 3.5`, default 2 frames `45,105`, ~4 min, daily anonymous-safe), and download only surviving `PASS` (and selectively `WARN` for wide `HERO-3Q`) sources.
 
 ---
 

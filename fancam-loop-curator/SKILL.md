@@ -74,7 +74,7 @@ Standalone loops default strictly to **face-anchored scales** (`HERO-3Q`, `BUST-
 
 ### Optical 4K Quality Gate & Source Resolution Floor (`probe_fancams.py`)
 - **Bitrate does NOT measure optical sharpness**: Many high-bitrate broadcast/handheld "4K" cams are soft/hazy at 1:1, while crisp DSLR/mirrorless close-up fansite 4K60 cams hold razor-sharp pixel detail.
-- **Wide-Probe → Hard-Gate BEFORE Downloading**: Run [`scripts/probe_fancams.py`](./scripts/probe_fancams.py) across candidate URLs (or `--local` cache files) to extract 3 native-4K probe frames + `1:1 360px` zoom insets and score LED-wall-filtered optical metrics (`FSNR`, `FFT_D`, `MSR`, `P5`, `DCP10`, `DK%`, `SKN_Y`):
+- **Wide-Probe → Hard-Gate BEFORE Downloading**: Run [`scripts/probe_fancams.py`](./scripts/probe_fancams.py) across candidate URLs (or `--local` cache files) to extract native-4K probe frames + `1:1 360px` zoom insets and score LED-wall-filtered optical metrics (`FSNR`, `FFT_D`, `MSR`, `P5`, `DCP10`, `DK%`, `SKN_Y`):
   - **`PASS` (`FSNR >= 35`, `FFT_D >= 0.040`, clean lighting)**: Approved for **ALL shots** including tight `BUST-CU`, `MACRO-POV`, and `FOCAL-PUSH`.
   - **`WARN` (`FSNR 20–35`, `FFT_D 0.025–0.040`, or hazy `P5 >= 38`)**: Strictly **`HERO-3Q` downscaled `>=1.6x` ONLY** — ban tight crops!
   - **`REJECT` (`<2160p`/`<50fps`, backlit `DK% >= 65%`, or soft `FSNR < 20` / `FFT_D < 0.025`)**: Discard immediately on sight from `triage_sheet.jpg` (also reject modest/cute outfits on sight).
@@ -102,7 +102,7 @@ Standalone loops default strictly to **face-anchored scales** (`HERO-3Q`, `BUST-
   # Optional user-supplied auth (only with explicit user approval if YouTube prompts for sign-in):
   YTDLP_AUTH=() # e.g., YTDLP_AUTH=(--cookies "/path/to/cookies.txt")
   ```
-- **YouTube Rate-Limit Prevention & Sanctioned Auth**: Probe candidates via `probe_fancams.py` (`--workers 3 --stagger 1.5 --no-cookies`), cache `yt-dlp -J` once per kept URL, always pass `--sleep-requests 1.5`, and merge adjacent `--download-sections` on short fancams. If YouTube returns `Sign in to confirm you're not a bot`, stop and ask the user whether to supply a Netscape `cookies.txt` via `--cookies /path/to/cookies.txt` (macOS sandboxed terminals often cannot read browser cookie stores directly).
+- **YouTube Rate-Limit Prevention & Sanctioned Auth**: Pre-filter candidates via lightweight `--flat-playlist` searches first so each anonymous batch probes **`<= 15–20` URLs** sequentially via `probe_fancams.py` (default `--workers 1 --stagger 3.5 --timestamps "45,105" --no-cookies` keeps daily anonymous runs well under IP risk thresholds), cache `yt-dlp -J` once per kept URL, always pass `--sleep-requests 2.5`, and merge adjacent `--download-sections` on short fancams. If YouTube returns `Sign in to confirm you're not a bot`, stop and ask the user whether to wait for IP cooldown or supply a signed-in Netscape `cookies.txt` (containing `LOGIN_INFO`) via `--cookies /path/to/cookies.txt` (macOS sandboxed terminals often cannot read browser cookie stores directly).
 
 ---
 
@@ -113,8 +113,9 @@ Standalone loops default strictly to **face-anchored scales** (`HERO-3Q`, `BUST-
 2. **Wide-Probe → Hard-Gate BEFORE downloading full videos**: Probe candidate URLs (or audit existing local files with `--local`) in seconds with zero full-video bloat:
 ```bash
 $PY "$SKILL/scripts/probe_fancams.py" --urls-file "$WORK/candidates.txt" \
-  --out-dir "$WORK/probe" --workers 3 --stagger 1.5
-# Or audit local cache files directly:
+  --out-dir "$WORK/probe" --workers 1 --stagger 3.5
+# Defaults to 2 polite YouTube frames (45s,105s) + 3.5-6.0s jitter (keep anonymous batches <=15-20 URLs).
+# Or audit local cache files directly (auto 3 frames at 25%/50%/75%):
 # $PY "$SKILL/scripts/probe_fancams.py" --local "$WORK"/sources/*.mp4 --out-dir "$WORK/probe"
 ```
 Inspect `$WORK/probe/triage_sheet.jpg` (`read_file`): reject `REJECT` (soft/hazy/backlit) and modest/cute outfits on sight; keep `PASS` DSLR/mirrorless close-up 4K60 cams for all scales, and restrict `WARN` cams strictly to `HERO-3Q` downscaled `>=1.6x`.

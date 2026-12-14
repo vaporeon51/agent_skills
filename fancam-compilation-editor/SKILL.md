@@ -58,11 +58,11 @@ This skill owns **multi-clip compilation orchestration** (uniform canvas locking
 
 ### Stage 1 — Wide-Probe → Hard-Gate Scouting & Audio Beat / Phrasing Mapping
 
-#### A. Wide-Probe 20–30 Candidates → Hard-Gate to 6–8 Razor-Sharp Sources (`probe_fancams.py`)
-Never download full 4K videos blindly. First probe **20–30 candidate URLs** (or audit an existing cache via `--local`) with `fancam-loop-curator/scripts/probe_fancams.py`:
+#### A. Wide-Probe 15–20 Pre-Filtered Candidates → Hard-Gate to 6–8 Razor-Sharp Sources (`probe_fancams.py`)
+Never download full 4K videos blindly. Pre-filter candidates via lightweight `--flat-playlist` searches first, then sequentially probe **15–20 candidate URLs** (or audit an existing cache via `--local`) with `fancam-loop-curator/scripts/probe_fancams.py`:
 ```bash
 $PY "$LOOP_SKILL/scripts/probe_fancams.py" --urls-file "$WORK/candidates.txt" \
-  --out-dir "$WORK/probe" --workers 3 --stagger 1.5
+  --out-dir "$WORK/probe" --workers 1 --stagger 3.5
 ```
 Inspect `$WORK/probe/triage_sheet.jpg` (`read_file` — check every `1:1 NATIVE 360px` zoom & verdict badge) BEFORE downloading full files:
 - **Reject on sight**: Every `REJECT` (soft `FSNR < 20` / `FFT_D < 0.025`, backlit `DK% >= 65%`, `<2160p`/`<50fps`) AND any modest/cute/non-sensual outfits.
