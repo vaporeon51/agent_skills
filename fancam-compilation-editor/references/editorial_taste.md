@@ -1,6 +1,6 @@
 # High-Taste Multi-Fancam Compilation Editorial Rubric
 
-*Abstract sensual taste framework for 18+ non-nude K-pop compilations — built on composable editorial dials, unfiltered adult-allure viewer psychology, canvas-native multi-panel geometry, and razor-sharp 60fps sensory luxury.*
+*Abstract sensual taste framework for 18+ non-nude K-pop compilations — built on composable editorial dials, 30:1 pacing dynamic range, unfiltered adult-allure viewer psychology, song-choreo match-cutting, mixed-media editorial still weapons, chromatic chaptering, and razor-sharp 60fps sensory luxury.*
 
 ---
 
@@ -8,100 +8,116 @@
 
 What genuinely holds attention, compounds tension/arousal, and drives repeat views (beyond sanitized film-school templates):
 
-1. **Uninterrupted Motion Compounds Tension; Metronome Cutting Resets It**: Cutting away at `1.5s` right as a hip sway, floor-arch, cleavage lean, or bedroom-eyes gaze peaks breaks arousal. Letting peak motion breathe (`3.5–10s`) allows physical physics and visual fixation to compound.
-2. **Anticipation, Withholding & Sudden Intimacy Drops ("Tease → Drop → Release")**: Arousal spikes hardest on **sudden proximity/energy contrast** — e.g., dropping out of bright high-BPM bounce straight into a quiet, dark, slow-mo high-angle cleavage lean + direct upward gaze during a breakdown, then snapping back into climax.
-3. **Scale Contrast = Proximity Shock**: Locking an entire 3-minute compilation to one polite mid-thigh concert distance feels spectator-like. Oscillating between *inches-away POV gaze/lips* ("she is staring straight into you") and *sculptural body-curves / crisp 4K focal push-ins* creates a visceral intimacy-vs-voyeurism push-pull.
-4. **Identity & Parasocial Reciprocity Multiply Physical Heat**: Pure faceless body-crops for 95% of runtime waste half of idol magnetism. Perceived direct reciprocity (parted lips, slow eye-roll, chin-down upward stare, flushed breathing, over-the-shoulder lookback smirk) makes subsequent curve/outfit focus hit twice as hard — paired sequentially (`face-anchor → body-payoff`), in-frame (`3/4 face + curve`), or simultaneously in an opt-in split panel.
-5. **Strict Adult Sexual-Heat Floor & Zero-Quota Cherry-Picking (Kill Cute/Boring Filler!)**: NEVER enforce per-cam clip quotas (a cam contributes **`0–5` clips** strictly on genuine sexual heat — zero padding!). Redefine **`heat_tier: 1`** as **Sultry / Seductive Tease** (bedroom gaze, parted lips, lip-bite, slow shoulder/collarbone caress, teasing body silhouette — 100% sexually charged!). **Explicitly BAN / 0-score** cute waving, polite smiling, stiff mic singing, aimless walking, dark unreadable backlit silhouettes, arm/mic-blocked faces, and mid-blink frames. Every single frame on the timeline must earn its screen time.
-6. **Private-vs-Public Texture Breaks "Neon Stage Fatigue"**: Mixing glossy stage fancams with non-stage intimacy (POV selfies, editorial/commercial close-ups, candid/practice-room/daylight shots) — or deliberately alternating lighting temperatures and backdrops on `100% Stage` builds — resets dopamine and makes returning to peak stage outfits feel electric.
-7. **Escalation & Payoff Beat Flat Energy**: Open with an **instant A-tier hook** (never lukewarm Act 1!), then escalate proximity, styling, and focal-angle heat (`heat_tier 1/2 → 3`) across later acts rather than scattering peak outfits uniformly from `0:00`.
-8. **Sensory Luxury Sustains the Trance**: Razor-sharp 60fps unwatermarked craft is a massive advantage — reject every mood-killing artifact (captions, watermarks, broadcast subtitles, neon vignettes, 30→15fps stutter, muddy upscales, 1-frame black gaps, static photo slideshows, 180° flips, seam-fused mirrored faces).
+1. **30:1 Pacing Dynamic Range Beats Uniform Cutting**: Uniform 2–4s metronome cutting numbs the nervous system. Magic happens in the violent contrast between **rapid-fire `300–500ms` impulses** (`1-1-2` editorial bursts, anchored 1-beat panel-swap drum fills) and **unbroken `6–12s` hypnotic holds** where hip sways, floor-arches, cleavage leans, and locked bedroom-eyes gaze physically compound.
+2. **Anticipation, Withholding & Sudden Intimacy Drops ("Tease → Edge → Release")**: Arousal spikes hardest on sudden proximity and energy shock — dropping out of pounding high-BPM bounce into an unbroken slow-mo upward gaze trough, OR firing a **Mid-Drop Slow-Mo Gaze Trap** (holding `3–5s` of syrupy slow-mo eye-contact/lips right inside a pounding bass climax!) before snapping back into kinetic release.
+3. **Scale Contrast = Proximity Shock**: Locking a 3-minute edit to one polite mid-thigh concert distance feels spectator-like. Oscillating between *inches-away POV gaze/lips* ("she is staring straight into you") and *sculptural body-curves / crisp 4K focal push-ins* creates a visceral intimacy-vs-voyeurism push-pull.
+4. **Identity & Parasocial Reciprocity Multiply Physical Heat**: Pure faceless body-crops waste half of performer magnetism. Direct reciprocity (parted lips, slow eye-roll, chin-down upward stare, flushed breathing, over-the-shoulder lookback smirk) makes curve/outfit focus hit twice as hard — paired sequentially (`face-anchor → body-payoff`), in-frame (`3/4 face + curve`), or simultaneously in a still-eye-contact + moving-body hybrid split.
+5. **Strict Adult Sexual-Heat Floor & Zero-Quota Cherry-Picking (Kill Cute/Boring Filler!)**: NEVER enforce per-cam clip quotas (a cam contributes **`0–5` clips** strictly on genuine sexual heat — zero padding!). Redefine **`heat_tier: 1`** as **Sultry / Seductive Tease** (bedroom gaze, parted lips, lip-bite, slow shoulder/collarbone caress, teasing body silhouette — 100% sexually charged!). **Explicitly BAN / 0-score** cute waving, polite smiling, stiff mic singing, aimless walking, dark unreadable backlit silhouettes, arm/mic-blocked faces, and mid-blink frames.
+6. **Chromatic World Chapters + Private-vs-Public Texture**: Random clip-to-clip color shuffling feels YouTube-stitched. Group matching lighting/color palettes into deliberate **4–8 bar chromatic world chapters** (e.g., warm gold/studio → electric blue/crimson → deep magenta/violet → clean monochrome), and break "neon stage fatigue" with crisp high-res editorial/POV/practice-room texture where available.
+7. **The 5-Act Erotic Arc (`Hook → Escalate → Edging Trough → Choreo/Chromatic Overload → Breathless Afterglow`)**: Open with an instant A-tier hook (never lukewarm Act 1!), escalate proximity and `heat_tier 1/2 → 3`, strip back to a hypnotic slow-mo **Edging Trough** during the bridge/breakdown, explode into **Choreo-Synced / Chromatic Overload**, and **drop ALL splits/FX on the final `4–6s`** into one pure, tight, slow-mo eye-contact / parted-lips **Breathless Afterglow** fade.
+8. **Sensory Luxury & Kinetic Restraint Sustain the Trance**: Razor-sharp 60fps unwatermarked craft + cohesive YUV-native filmic gloss (`--grade glossy`) turns clips into a short film. Reject every mood-killing artifact (captions, watermarks, broadcast subtitles, 30→15fps stutter, muddy upscales, lazy multi-second static slideshows, 1-frame black gaps, 180° flips, seam-fused mirrored faces).
 
 ---
 
 ## 2. Six Composable Abstract Taste Dimensions (Zero Overfitting)
 
-Instead of forcing one rigid template onto every song, deliberately set **6 orthogonal dials** before building `cut_list.json` based on track BPM/structure, source pool resolution, canvas aspect, and user intent:
+Deliberately set **6 orthogonal dials** before drafting `cut_list.json` based on track BPM/structure, source pool resolution, canvas aspect, and user intent:
 
 | Dimension | Spectrum / Options | Dial UP When… | Dial DOWN When… | Hard Guardrails |
 |---|---|---|---|---|
 | **D1. Shot-Scale Contrast & Intimacy Ladder** | `MACRO-POV` (eyes/lips/collarbone) ↔ `BUST-CU` (cleavage/shoulders/waist) ↔ `HERO-3Q` (full-head-to-mid-thigh) ↔ `FOCAL-PUSH` (crisp 4K waist/hip push-in) | **`PASS` optical-4K (`FSNR >= 35, FFT_D >= 0.040`)** close-up fansite/editorial sources support `3–4` razor-sharp scales cleanly. | **`WARN` (`FSNR 20–35` or hazy)** sources — restrict strictly to **`HERO-3Q` downscaled `>=1.6x`**; NEVER push into `BUST-CU`/`MACRO-POV`/`FOCAL-PUSH` on a `WARN` cam! | Enforce `--strict-res`, optical `PASS` (`FSNR >= 35`) for tight crops, and the **No-Slice Anatomy Rule** (zero sliced eyes/nose/mouth/chin; headless `FOCAL-PUSH` cut strictly below shoulders with zero chin in top `15%`, paired with a face-anchor cut). |
-| **D2. Temporal Dynamics (Savoring vs Urgency)** | `Urgency` (`0.5–1.8s` / 1-bar) ↔ `Groove` (`2–4s`) ↔ `Savoring Hold` (`3.5–10s` / 2–4+ bars) ↔ `Inverse-Drop` (fast build tease → uncut hold on drop) | **Urgency**: `>=135 BPM` percussive tracks, hype pre-chorus builds, final-chorus sprints, staccato dance hits.<br>**Savoring / Inverse-Drop**: `85–130 BPM` grooves, continuous physical arcs (floorwork, deep squats, 360° sways, cleavage leans, locked POV gaze). | Do not force `8s` holds on staccato `150 BPM` sprints; do not chop a peak hip-sway/arch at `1.5s` just to obey a beat timer. | **Non-metronomic audio clause**: on vocal/ambient/rubato beds where percussion is weak, cut to RMS/vocal phrasing + visual movement completion instead of a noisy fake beat grid. Slow-mo strictly from native 60fps (`0.70–0.75x` or exact `0.50x`) on *active physics only*. |
-| **D3. Macro Arousal Arc & Outfit Strategy** | **Escalation**: Instant A-tier hook (`0:00`) → `heat_tier 1/2 → 3`<br>**Outfit Flow**: Rapid Interweaving vs **Outfit Mini-Clusters** (`2–3` cuts, `10–30s`)<br>**Contrast**: Breakdown Intimate Drop + Outro-Matched Ending | **Mini-Clusters (`cluster_continue: true`)**: one killer look genuinely yields `2–3` distinct angles/scales (`face-anchor → front groove → rear/side curve`) on slow/mid grooves.<br>**Hypnotic Release Finale (`4–10s`)**: slow/dissolving outros. | **Rapid Interweaving**: high-BPM choruses/finales, or cams with only `1–2` elite angles.<br>**Punchy Peak-Pose Ending**: snappy high-BPM pop endings. | Never make Act 1 lukewarm just to "back-load" — lock viewers in the first `10s`. Internal mini-cluster cuts (`<=3` consecutive same-`cam_id`) MUST change angle or `shot_scale` (never jump-cut the same angle or back-to-back exact same clip file). |
-| **D4. Source & Texture Diversity** | `100% Stage` (alternating lighting/backdrop temperatures) ↔ `Hybrid Stage + 15–30% Non-Stage Intimacy` (POV/editorial/candid/rehearsal/daylight) | User wants broad muse/allure appeal AND crisp high-res non-stage sources exist. | User asked for a pure concert/stage FMV, OR non-stage sources are low-res/muddy. | **Sharpness parity**: never drop a blurry 360p candid beside razor-sharp 4K60 stage cams. Even at `100% Stage`, alternate sunlit outdoor, bright broadcast, and dark rim-lit arena palettes for texture relief. |
-| **D5. Optional Multi-Panel Grammar (Strictly Opt-In)** | Default: `Full-Bleed Single-Frame`.<br>Opt-in canvas-native accents:<br>• **Portrait (`3:4`/`9:16`)**: `stack2` horizontal 2-stack<br>• **Widescreen (`16:9`)**: `triptych` or `side2` | Peak drops/bridges where simultaneous gaze + magnified curves (or uncut anchor + beat-synced accent) elevates sensory density. | Default for `85–100%` of runtime; NEVER cram 3 vertical slits into portrait `3:4`/`9:16`. | Enforce the Cognitive-Load Laws in §3 below (`<=2` streams, `0px` borderless, same idol/palette, face-margin law, `<=8–10s` per split). |
-| **D6. Sensory Luxury, Transitions & Frame-0 Poster** | Pure hard cuts (`90%+` default); rare beat-locked slide tease; blurred-preview→snap-sharp *only* for multi-song (`5+ min`) act lulls; **instant Frame-0 money shot**. | Keep cuts crisp and uninterrupted so motion, framing, and lighting carry 100% of pull. | Never insert multi-second blurred pauses into a single 3-minute song FMV; never add text, vignettes, or gimmicks. | **Frame-0 Poster Lock**: Discord/HTML5 embeds freeze on `t=0.00s`. Default `fade_in = 0.0` (NEVER default to fade-in from black). Cut #0 `in_sec` MUST land on a bright, sharp, iconic money-shot poster frame (`poster_ok: true`). |
+| **D2. Temporal Dynamics (30:1 Dynamic Range)** | `Staccato Impulse` (`300–500ms` / 1-beat bursts & drum fills) ↔ `Groove` (`1.5–4s`) ↔ `Hypnotic Hold` (`6–12s`) ↔ `Mid-Drop Slow-Mo Gaze Trap` (`3–5s`) | **Staccato**: intro hooks, pre-drop escalations, drum-fill swaps, `>=135 BPM` sprints.<br>**Hypnotic Hold / Gaze Trap**: breakdowns (`6–12s`), continuous floor/hip arcs, and `3–5s` syrupy eye-contact locks inside pounding bass climaxes! | Never cut uniformly at 2–4s all song; never chop a peak hip-sway/arch mid-apex just to obey a beat timer. | **Non-metronomic clause**: on vocal/ambient/rubato beds, cut to RMS/vocal phrasing + movement completion. Slow-mo strictly from native 60fps (`0.70–0.75x`, exact `0.50x`, or smooth cosine `velocity_ramp`) on *active physics only*. |
+| **D3. 5-Act Arc, Choreo Match-Cuts & Outfit Flow** | **5-Act Arc**: `Hook → Escalate → Edging Trough → Overload → Breathless Afterglow`<br>**Match-Cut**: `sync_choreo.py` (`choreo_sync: true`) mid-move outfit swaps<br>**Flow**: Interweaving vs `<=3`-cut Outfit Mini-Clusters (`cluster_continue: true`) | **Choreo Sync**: background track matches live fancams — sync to the millisecond so choruses/dance-breaks match-cut seamlessly mid-move across outfits & members!<br>**Afterglow Outro**: drop ALL splits/FX on the final `4–6s` into one pure slow-mo gaze fade. | **Rapid Interweaving**: non-matching audio tracks or single-angle cams.<br>**Punchy Peak-Pose Ending**: abrupt high-BPM pop endings with zero outro tail. | Never make Act 1 lukewarm. Internal mini-cluster cuts (`<=3` consecutive same-`cam_id`) MUST shift angle or `shot_scale` (never back-to-back exact same clip file). |
+| **D4. Chromatic Chapters, Mixed Media & Gloss** | **Color**: 4–8 bar **Chromatic World Chapters** + opt-in `--grade glossy`<br>**Media**: Pure Stage ↔ Hybrid Stage + Editorial Stills (`1-1-2` bursts, hybrid splits, 1-beat ghost-notes) | High-res editorial/magazine/CF photos exist AND match 4K sharpness; use `--grade glossy` (YUV-native S-curve + warm highlight pop) to unify disparate stage lighting into one luxury finish. | Blurry/low-res stills exist (skip stills rather than break sharpness parity!), or user requests raw untouched stage color (`--grade none`). | **Sharpness parity**: every still must be razor-sharp editorial/portrait quality (never blurry fancam freeze-frames). Never shuffle clashing stage color temperatures randomly cut-to-cut when chaptering is possible. |
+| **D5. Canvas-Native Multi-Panel Grammar (Opt-In)** | Default: `Full-Bleed Single-Frame` (`80–100%` runtime).<br>Portrait (`3:4`/`9:16`): `stack2` ONLY.<br>Widescreen (`16:9`): `triptych` or `side2`. | Peak drops/bridges where **Still Portrait + Moving Body Hybrid Splits**, **Progressive Staggered Reveals** (`--stagger-beats`), or **Anchored 1-Beat Panel-Swap Drum Fills** (`--swap-panel`) multiply tension. | Never cram 3 vertical slits into portrait `3:4`/`9:16`; ALWAYS drop all splits on the final `4–6s` Breathless Afterglow. | Enforce the Cognitive-Load Laws in §4 (`<=2` streams, `0px` borderless, compatible palette, face-margin law, `<=8–10s` per split, mandatory `--panel-qa` inspection). |
+| **D6. Kinetic Punctuation, Restraint & Frame-0 Lock** | Hard cuts (`75–85%` backbone) + **surgical kinetic punctuation (`15–25%` max)**: cosine `velocity_ramp`, `transition: "flash"`, `pulse: "drop_kick"`, `repeat_window`, `0.35–0.50s` `blackout` breath, `133ms` pre-beat slide bursts. | Use **1 surgical accent** on major phrase entries, pre-drop breaths, or climax apexes (e.g., `0.40s` blackout breath → `flash` + `drop_kick` into chorus; `velocity_ramp` + `align_peak_to: "center"` on an iconic hair-whip). | **NEVER spam FX on every cut!** Overusing velocity ramps, blooms, zoom-pumps, or echoes destroys contrast and looks cheap. | **Frame-0 Poster Lock**: Default `fade_in = 0.0` (Discord/HTML5 embeds freeze on `t=0.00s`). Cut #0 MUST be a bright, sharp, iconic money shot (`poster_ok: true`); `type: "blackout"` is **forbidden** on Cut #0. |
 
 ### Shot-Scale Vocabulary, Optical Source Lock & No-Slice Anatomy Rule
-Unlike standalone loops in `fancam-loop-curator` (which require tight `3–9s` loop closure and default strictly to face-anchored framing), compilation clips serve a continuous musical timeline under three hard physical rules:
-- **No loop-closure requirement**: Clips do not need end-to-start loop symmetry — prioritize clean musical entry, uninterrupted physical peaks, and decisive phrasing exits.
-- **Wide-Probe Optical Source Lock (`probe_fancams.py`)**: Pre-filter via `--flat-playlist`, then probe 15–20 candidate URLs sequentially (`--workers 1 --stagger 3.5`) before full downloads and inspect `triage_sheet.jpg` (`1:1 NATIVE 360px` zoom insets):
+- **Wide-Probe Optical Source Lock (`probe_fancams.py`)**: Pre-filter via `--flat-playlist`, then sequentially probe 15–20 candidates (`--workers 1 --stagger 3.5`) and inspect `triage_sheet.jpg` (`1:1 NATIVE 360px` insets):
   - **`PASS` (`FSNR >= 35, FFT_D >= 0.040`, clean lighting)**: Approved for **ALL scales** (`MACRO-POV`, `BUST-CU`, `HERO-3Q`, `FOCAL-PUSH`). Prefer DSLR/mirrorless close-up fansite 4K60 over hazy broadcast cams.
   - **`WARN` (`FSNR 20–35` or hazy `P5 >= 38`)**: Strictly **`HERO-3Q` downscaled `>=1.6x` ONLY** — ban tight crops!
-  - **`REJECT` (soft `FSNR < 20`/`FFT_D < 0.025`, backlit `DK% >= 65%`, `<2160p`/`<50fps`, or modest/cute outfits)**: Discard immediately on sight.
+  - **`REJECT` (`FSNR < 20`/`FFT_D < 0.025`, backlit `DK% >= 65%`, `<2160p`/`<50fps`, or modest/cute outfits)**: Discard on sight.
 - **Strict No-Slice Anatomy Rule**: **NEVER slice through eyes, nose, mouth, or chin** on any frame!
-  - **`MACRO-POV`** (`PASS` only): Extreme close-up on eyes, lips, and collarbone (eyes along top `25–30%`, full head intact), maximizing direct parasocial intimacy.
+  - **`MACRO-POV`** (`PASS` only): Extreme close-up on eyes, lips, and collarbone (eyes along top `25–30%`, full head intact) for maximum parasocial proximity.
   - **`BUST-CU`** (`PASS` only): Full head + `~10%` safe headroom to waist/corset/ribcage for cleavage leans, off-shoulder bounce, hair-flips, and midriff curves.
-  - **`HERO-3Q`** (`PASS` or `WARN >=1.6x` downscale): Full head + `~10%` safe headroom (raised hands may exit top) to upper-to-mid thigh, uniting face and hip/curve silhouette in one frame.
-  - **`FOCAL-PUSH` (Compilation Contextual Weapon — `PASS` Optical-4K ONLY)**: Short `1.5–4s` razor-sharp waist/hip/curve push-in. Permitted headless **ONLY when cut strictly below the shoulders** (zero chin/mouth dipping into the top `15%` across the ENTIRE clip — verify via `make_grid.py --mode qa-hq`!), paired with a face-anchor cut immediately before/after (or inside a split panel), and strictly sourced from **`PASS` (`FSNR >= 35`)** cams.
+  - **`HERO-3Q`** (`PASS` or `WARN >=1.6x`): Full head + `~10%` safe headroom (raised hands may exit top) to upper-to-mid thigh.
+  - **`FOCAL-PUSH`** (`PASS` Optical-4K ONLY): Short `1.5–4s` razor-sharp waist/hip/curve push-in. Permitted headless **ONLY when cut strictly below the shoulders** (zero chin/mouth in top `15%` across all frames — verify via `make_grid.py --mode qa-hq`!), paired with a face-anchor cut immediately before/after or inside a split panel.
 
 ---
 
-## 3. Multi-Panel Cognitive-Load & Canvas-Native Playbook
+## 3. IT-Factor Craft Weapons: Choreo Sync, Mixed-Media Stills & Kinetic Punctuation
 
-Multi-panel splits are a **strictly opt-in high-impact spice** for peak drops or bridges — default to clean full-bleed single-frame cuts for the vast majority of runtime.
+### A. Song-Choreo Sync & Multi-Outfit Match-Cutting (`sync_choreo.py`)
+Whenever the background studio track has live fancams of the same song, run `scripts/sync_choreo.py` first to generate `sync_map.json` (multi-band Mel spectral flux + chunked RANSAC drift fit, `<20ms` accuracy even under live crowd/reverb/medleys). Pass `--choreo-sync-map sync_map.json` to `assemble_compilation.py` and set `"choreo_sync": true` on chorus and dance-break cuts: the assembler computes exact `in_sec = offset_0 + (1 + drift_rate) * (cut_start + audio_offset) + lead_ms/1000` so switching outfits or performers mid-move lands seamlessly on the exact choreography frame!
+
+### B. Mixed-Media Editorial Still Weapons (`make_photo_burst.py` & Inline `"type": "still"`)
+Razor-sharp editorial/magazine/CF photos (never blurry fancam freeze-frames!) elevate motion by creating tactile stillness-vs-movement contrast across **4 proven deployments**:
+1. **`1-1-2` Pre-Beat Slide Burst (`make_photo_burst.py --spec`)**: Beat 1 Editorial Still A (`~400–500ms`) → Beat 2 Editorial Still B (horizontal slide) → Beats 3–4 Moving Video (vertical slide into kinetic hair-flip/hip-pop). Slides **begin `~133ms` BEFORE the beat** and **slam dead-on the audio transient** (`CLICK → CLICK → WHOOSH/BREATHE`).
+2. **Still Eye-Contact + Moving Body Hybrid Split (`make_split_clip.py`)**: Pair a frozen, unblinking editorial eye-contact portrait (e.g., top panel in portrait `stack2`, or mirrored flanks in widescreen `triptych`) with a moving hip/waist/lip clip — motionless eyes lock gaze so 100% of kinetic attention concentrates on body motion without visual chaos.
+3. **Anchored 1-Beat Panel-Swap Drum Fill (`make_split_clip.py --swap-panel`)**: Hold one anchor panel in unbroken groove (or frozen gaze portrait) while the target panel machine-gun swaps through escalating crops/stills every 1 beat (`~0.45–0.50s`) with optional 3-frame entry bloom.
+4. **1-Beat Full-Screen Still Ghost-Note (`"type": "still"` in `cut_list.json`)**: Drop a single 1-beat (`~0.40–0.50s`) razor-sharp reclining/gaze portrait with sub-pixel float-box zoom (`"zoom": [1.00, 1.08]`) and optional `"transition": "flash"` mid-climax to reset the eye like a visual snare hit.
+
+### C. Kinetic Punctuation Restraint Rule (`~15–25%` of Cuts Max!)
+Treat kinetic effects as **surgical exclamation points**, NEVER wallpaper:
+- **Smooth 60fps Cosine Velocity Ramps (`"velocity_ramp": {"v_edge": 1.6, "v_mid": 0.45}`)**: Pair with `"peak_moment_sec"` + `"align_peak_to": "center"` (or `"beat+1"`, `"0.5*bar"`) to whip rapidly into a hair-flip/body-arch, dilate into syrupy slow-mo right across the apex, and snap cleanly out — zero speed-step seam, `0.00ms` drift. Reserve for `3–6` signature hero moments per 3-minute edit.
+- **Deliberate Micro-Blackout Breath (`"type": "blackout"`, `0.35–0.50s` = 1 beat)**: Place `1–2` times max right before a major drop or intimate pivot to wipe visual fatigue so the next frame slams in twice as bright. Automatically whitelisted in `blackdetect` QA; **strictly forbidden on Cut #0**.
+- **Drop Exposure Bloom (`"transition": "flash"`) & Bass Zoom-Pump (`"pulse": "drop_kick"`)**: Airy 4-frame quadratic shutter bloom and subtle `1.045 → 1.00` (`0.18s`) kick pump reserved strictly for major downbeat drops and pre-drop slams.
+- **Micro-Bounce Beat-Repeat Echo (`"repeat_window": {"dur": 0.45, "count": 2, "mode": "forward"|"pingpong"}`)**: Repeat a juicy hip-pop or wink `2–3x` on-beat (`pingpong` mirrors cleanly with zero turnaround freeze) before releasing into the rest of the move — use `1–2` times per edit max!
+
+---
+
+## 4. Multi-Panel Cognitive-Load & Canvas-Native Playbook
+
+Multi-panel splits are a **strictly opt-in high-impact spice** for peak drops, bridges, or drum fills — keep full-bleed single-frame cuts for `80–100%` of runtime, and drop ALL splits for the final `4–6s` Breathless Afterglow.
 
 ### The 6 Cognitive-Load Laws
-1. **Max 2 Independent Visual Streams**: Never run 3+ unrelated videos simultaneously; the eye fragments and tension drops. (`triptych` uses 1 stream at two scales, or 2 streams where left/right flanks mirror one secondary stream.)
+1. **Max 2 Independent Visual Streams**: Never run 3+ unrelated videos simultaneously (`triptych` uses 1 stream at two scales, or 2 streams with mirrored flanks).
 2. **0px Borderless Joins**: Zero white/black divider lines, drop shadows, or picture-frame padding.
-3. **Same Performer + Matching Palette/Lighting**: Split panels must share the same performer and compatible color temperature/exposure so the frame reads as one unified luxury composition.
-4. **Face-Margin Law**: When mirroring flanks (`hflip`), keep clear cheek/head margin from the seam — never seam-fuse two mirrored half-faces into uncanny symmetry.
-5. **Zero 180° Flips & Zero Habituation**: Never flip clips upside down, and cap individual split-panel segments at **`<= 8–10s`** so the visual punch stays rare and electric.
+3. **Compatible Performer / Palette / Lighting**: Split panels must share cohesive color temperature and exposure so the frame reads as one unified luxury composition.
+4. **Face-Margin Law**: When mirroring flanks (`hflip`), keep clear cheek/head margin from the seam — never seam-fuse two mirrored half-faces.
+5. **Zero 180° Flips & Zero Habituation**: Never flip clips upside down, and cap individual split-panel segments at **`<= 8–10s`**.
 6. **Strict Canvas-Native Aspect Binding**:
-   - **Portrait (`3:4` `1080x1440`, `9:16` `1080x1920`) → `stack2` ONLY**: Borderless horizontal 2-stack (e.g., `45%` top face/gaze + `55%` bottom focal curve/choreo, either 1-stream magnified bottom or 2-stream face+body). **Never cram 3 vertical slits into portrait.**
-   - **Widescreen (`16:9` `1920x1080`) → `triptych` or `side2`**:
-     - `triptych`: 3 equal `640px` columns — either 1-stream (`1.0x` center + `1.6–1.8x` frame-locked `hflip` focal flanks) or 2-stream (center `MACRO-POV` gaze + `hflip` mirrored body flanks).
-     - `side2`: Asymmetric `1/3` (`640px`) beat-synced accent column + `2/3` (`1280px`) continuous uncut anchor column (`--accent-side left|right`).
+   - **Portrait (`3:4` `1080x1440`, `9:16` `1080x1920`) → `stack2` ONLY**: Borderless horizontal 2-stack (`40–50%` top gaze/still + `50–60%` bottom curve/choreo). **Never cram 3 vertical slits into portrait.**
+   - **Widescreen (`16:9` `1920x1080`) → `triptych` or `side2`**: 3 equal `640px` columns (center gaze + mirrored body/still flanks) or asymmetric `1/3` rapid-accent column + `2/3` unbroken groove anchor.
 
 ### Pre-Rendering & Visually Verifying Split Accents (`scripts/make_split_clip.py --panel-qa`)
-Pre-render any opt-in split segment into a uniform `WxH @ 60000/1001fps` `yuv420p` `bt709` `setsar=1` MP4 and **always pass `--panel-qa <path.jpg>`** to visually verify BOTH panels have unclipped heads and clean framing BEFORE adding it to `cut_list.json`. For portrait `stack2`, `--top-cy` and `--bottom-cy` default to head-safe **`0.28`** (use `cy ~ 0.20–0.32` on tight `BUST-CU` clips or feed wider `HERO-3Q` sources so eyes/forehead never get sliced; pass `--bottom-cy 0.65` only for an intentional headless lower-body 1-stream zoom):
+Pre-render any opt-in split into a uniform `WxH @ 60000/1001fps` `yuv420p` `bt709` `setsar=1` MP4 and **always pass `--panel-qa <path.jpg>`** to visually inspect BOTH panels BEFORE adding to `cut_list.json`. Portrait `stack2` defaults to head-safe `--top-cy 0.28 --bottom-cy 0.28`:
 
 ```bash
-# Portrait 3:4 horizontal 2-stack (2-stream head-safe cy=0.28 + mandatory 6-frame Panel QA)
+# Portrait 3:4 hybrid still-top + moving-bottom stack2 with progressive 1-beat stagger reveal
 $PY "$COMP_SKILL/scripts/make_split_clip.py" --layout stack2 \
-  --top "$WORK/clips/cam1_01.mp4" --bottom "$WORK/clips/cam2_01.mp4" \
-  --split-ratio 0.50 --top-cy 0.28 --bottom-cy 0.28 \
-  --width 1080 --height 1440 --panel-qa "$WORK/qa_split_stack.jpg" \
-  "$WORK/clips/split_duo_stack.mp4"
+  --top "$WORK/stills/editorial_gaze.jpg" --bottom "$WORK/clips/cam2_01.mp4" \
+  --split-ratio 0.45 --top-cy 0.28 --bottom-cy 0.28 --stagger-beats 0.50 \
+  --width 1080 --height 1440 --panel-qa "$WORK/qa_split_hybrid.jpg" \
+  "$WORK/clips/split_hybrid_stack.mp4"
 
-# Widescreen 16:9 triptych (2-stream center POV gaze + hflip mirrored curve flanks)
+# Portrait 3:4 anchored 1-beat panel-swap drum fill (top anchored, bottom swaps every 0.45s)
+$PY "$COMP_SKILL/scripts/make_split_clip.py" --layout stack2 \
+  --top "$WORK/clips/cam1_anchor.mp4" --swap-panel bottom \
+  --swap-clips "$WORK/clips/c2.mp4" "$WORK/stills/s1.jpg" "$WORK/clips/c3.mp4" \
+  --swap-step 0.45 --width 1080 --height 1440 --panel-qa "$WORK/qa_split_swap.jpg" \
+  "$WORK/clips/split_drumfill.mp4"
+
+# Widescreen 16:9 triptych with 3-beat progressive cascade (Center -> Left @0.5s -> Right @1.0s)
 $PY "$COMP_SKILL/scripts/make_split_clip.py" --layout triptych \
   --center "$WORK/clips/cam3_pov.mp4" --flank "$WORK/clips/cam3_curve.mp4" \
-  --width 1920 --height 1080 --panel-qa "$WORK/qa_split_tri.jpg" \
+  --stagger-beats "0.5,1.0" --width 1920 --height 1080 --panel-qa "$WORK/qa_split_tri.jpg" \
   "$WORK/clips/split_cam3_tri.mp4"
-
-# Widescreen 16:9 side2 (1/3 multi-clip beat accents + 2/3 uncut continuous anchor)
-$PY "$COMP_SKILL/scripts/make_split_clip.py" --layout side2 \
-  --anchor "$WORK/clips/cam4_hero.mp4" \
-  --accent "$WORK/clips/cam4_acc1.mp4,$WORK/clips/cam4_acc2.mp4" \
-  --accent-side left --width 1920 --height 1080 --panel-qa "$WORK/qa_split_side2.jpg" \
-  "$WORK/clips/split_cam4_side2.mp4"
 ```
 
 ---
 
-## 4. Transition Discipline & Anti-Pattern Reject List
+## 5. Transition Discipline & Anti-Pattern Reject List
 
 ### Transition Discipline
-- **Pure Hard Cuts (`90%+` default)**: Zero-drift exact-frame hard cuts on musical phrasing preserve razor-sharp 60fps motion without mushy crossfades.
-- **Rare Act Breathers**: Blurred-preview → snap-sharp pauses are restricted strictly to **multi-song / long-form (`5+ min`) act breaks with real audio lulls** — never drop a multi-second blurred pause into a single 3-minute song FMV.
-- **Intro & Outro**: Default **`fade_in = 0.0`** (instant Frame-0 money-shot poster lock; `--fade-in` strictly opt-in for cinema/dark-room playback). Match the outro to the song: unbroken `4–10s` hypnotic release hold + smooth fade-out on slow/dissolving outros vs sharp peak-pose/lookback hold + crisp fade-out on high-BPM pop endings.
+- **Hard Cuts Backbone (`75–85%`) + Surgical Punctuation (`15–25%` max)**: Crisp exact-frame hard cuts preserve 60fps tactile immediacy; deploy pre-beat slide bursts (`133ms` anticipation), 4-frame airy drop blooms (`flash`), subtle `drop_kick` zoom-pumps, cosine velocity ramps, beat-repeats, and `0.35–0.50s` blackout breaths only on deliberate musical exclamation points.
+- **Intro & Afterglow Outro**: Default **`fade_in = 0.0`** (instant Frame-0 money-shot poster lock; `--fade-in` strictly opt-in for dark-room playback). End with a **Breathless Afterglow** (`4–6s` pure full-screen tight eye-contact/parted-lips hold, zero splits/FX, smooth video+audio fade-out) or a crisp peak-pose hold on abrupt high-BPM pop endings.
 
 ### Zero-Tolerance Anti-Pattern Reject List
 Reject or re-cut immediately if ANY of the following appear:
-- **Dark, black, faded-in, blurred, mid-blink, or arm-blocked Frame 0 (`t=0.00s`)**: Ruins the static Discord/HTML5 preview thumbnail (`assemble_compilation.py` flags `mean_luma < 18 AND p95_luma < 50` automatically and fails under `--strict-qa`).
-- **Visual Clutter & Cheesy Overlays**: WordArt/neon captions, strobe command cards, artificial neon vignettes, creator watermarks, broadcast channel bugs, or burned-in subtitles.
-- **Motion & Cadence Defects**: **30→15fps frame-duplicated slow-mo stutter**, slow-mo on static/held poses, uneven `0.55x–0.60x` pulldown inside a 60fps timeline, or **zero-motion still-photo slideshows**.
-- **Technical & Optical Defects**: Soft/hazy `WARN`/`REJECT` sources pushed into tight `BUST-CU`/`MACRO-POV`/`FOCAL-PUSH` crops, muddy digital upscales (`upscale > 1.15x`), rendered clips failing `Optical QA` (`FSNR < 20` or `FFT_D < 0.025`), low-res candids mixed next to 4K60 stage cams, or **1-frame black timeline gaps** (`blackdetect d=0.015`).
-- **Editorial, Sexual-Heat & Anatomy-Slicing Defects**: **Cute/boring/non-sensual filler** (cute waving, polite smiling, stiff mic singing, aimless walking, backlit unreadable silhouettes, quota-padded filler), **anatomy slicing** (slicing eyes, nose, mouth, or chin at top crop edge or inside a `stack2` panel; chin dipping into a headless `FOCAL-PUSH`), metronome-chopping peak physical motion mid-climax, lukewarm Act 1 openings, unmotivated same-angle jump cuts, 3-column slits crammed into portrait canvases, 180° flips, or seam-fused mirrored faces.
-- **High-Res Visual QA Mandate**: Never ship clips or edits without inspecting `make_grid.py --mode qa-hq` (single clips), `make_split_clip.py --panel-qa` (splits), and `assemble_compilation.py --poster-out` + `--cut-qa-out` (final compilation).
+- **Dark, black, faded-in, blurred, mid-blink, or arm-blocked Frame 0 (`t=0.00s`)**: Ruins the static Discord/HTML5 preview thumbnail (`assemble_compilation.py` bans `type: "blackout"` on Cut #0 and flags `mean_luma < 18 AND p95_luma < 50` under `--strict-qa`).
+- **Visual Clutter, Cheesy Overlays & FX Spam**: WordArt/neon text walls, giant marquee memes, artificial neon vignettes, creator watermarks, broadcast channel bugs, burned-in subtitles, or spamming velocity ramps/flashes/zoom-pumps on >25% of cuts.
+- **Motion & Cadence Defects**: **30→15fps frame-duplicated slow-mo stutter**, slow-mo on static/held poses, uneven `0.55x–0.60x` pulldown, jittery `zoompan` still zooms, or **lazy multi-second static photo slideshows** / blurry fancam freeze-frames.
+- **Technical & Optical Defects**: Soft/hazy `WARN`/`REJECT` sources pushed into tight `BUST-CU`/`MACRO-POV`/`FOCAL-PUSH` crops, muddy upscales (`upscale > 1.15x`), rendered clips failing Optical QA (`FSNR < 20` or `FFT_D < 0.025`), low-res candids/stills mixed next to 4K60 stage cams, or **unintended 1-frame black timeline gaps** (`blackdetect d=0.015`).
+- **Editorial, Sexual-Heat & Anatomy-Slicing Defects**: **Cute/boring/non-sensual filler** (waving, polite smiling, stiff mic singing, aimless walking, backlit silhouettes, quota-padded filler), **anatomy slicing** (slicing eyes, nose, mouth, or chin at top crop edge or inside a `stack2` panel; chin dipping into a headless `FOCAL-PUSH`), uniform 2–4s metronome cutting with zero pacing contrast, random color-temperature shuffling, 3-column slits crammed into portrait canvases, 180° flips, or seam-fused mirrored faces.
+- **High-Res Visual QA Mandate**: Never ship clips or edits without inspecting `make_grid.py --mode qa-hq` (single clips), `make_split_clip.py --panel-qa` / `make_photo_burst.py --panel-qa` (splits & bursts), and `assemble_compilation.py --poster-out` + `--cut-qa-out` (final compilation).

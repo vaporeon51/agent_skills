@@ -3,9 +3,16 @@
 Zero-Drift Multi-Fancam Beat-Synced Compilation Assembler.
 
 Features:
-- Validates cut list upfront: clip existence, in_sec + dur_sec <= clip duration,
+- Validates cut list upfront: clip existence, in_sec + src_consumed <= clip duration,
   adjacent same-cam rejection (with opt-in <=3-cut "cluster_continue": true outfit
   mini-clusters and back-to-back exact same_file blocking)
+- Opt-in Choreo-Sync (--choreo-sync-map + per-cut "choreo_sync": true), internal
+  peak-to-beat alignment ("peak_moment_sec" + "align_peak_to"), single-pass 60fps
+  cosine velocity ramps ("velocity_ramp"), micro-bounce beat-repeat echoes
+  ("repeat_window": forward|pingpong), inline sub-pixel Pillow still cuts
+  ("type": "still"), deliberate whitelisted blackout breaths ("type": "blackout"),
+  kinetic impact punctuation ("transition": "flash", "pulse": "drop_kick"),
+  and cohesive YUV-native filmic gloss (--grade none|glossy|glossy-vignette)
 - Normalizes every segment to exact uniform WxH, CFR 59.94fps (60000/1001 default),
   yuv420p, setsar=1, bt709 with cumulative exact integer frame counts (zero beat drift!)
 - Defaults fade_in=0.0 for instant Frame-0 poster lock (opt-in --fade-in for cinema
@@ -17,6 +24,7 @@ Features:
 Usage:
   assemble_compilation.py <cut_list.json> <audio_file> <output.mp4> \
     [--width 1080 --height 1440 --fps 60000/1001 --crf 18 --maxrate 14M \
+     --choreo-sync-map sync_map.json --grade none|glossy|glossy-vignette \
      --poster-out qa_frame0_poster.jpg --cut-qa-out qa_cuts.jpg]
 """
 import argparse
@@ -31,6 +39,32 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+
+VALID_CUT_TYPES = {"video", "still", "blackout"}
+VALID_TRANSITIONS = {None, "", "cut", "flash"}
+VALID_PULSES = {None, "", "none", "drop_kick"}
+VALID_GRADES = ("none", "glossy", "glossy-vignette")
+
+FLASH_VF = (
+    "eq=brightness='if(lt(t,0.067),0.22*pow(1-t/0.067,2),0)':"
+    "gamma='if(lt(t,0.067),1+0.18*pow(1-t/0.067,2),1)':eval=frame"
+)
+GRADE_FILTERS = {
+    "none": None,
+    "glossy": (
+        "lutyuv=y='clip(val+6*sin(PI*(val-16)/219)-4*sin(2*PI*(val-16)/219),16,235)':"
+        "u='clip(128+(val-128)*1.07-1.0,16,240)':"
+        "v='clip(128+(val-128)*1.07+1.2,16,240)',"
+        "unsharp=3:3:0.30:3:3:0.0"
+    ),
+    "glossy-vignette": (
+        "lutyuv=y='clip(val+9*sin(PI*(val-16)/219)-4*sin(2*PI*(val-16)/219),16,235)':"
+        "u='clip(128+(val-128)*1.07-1.0,16,240)':"
+        "v='clip(128+(val-128)*1.07+1.2,16,240)',"
+        "unsharp=3:3:0.30:3:3:0.0,"
+        "vignette=angle=PI/9:eval=init"
+    ),
+}
 
 
 def require_bin(name):
@@ -110,6 +144,159 @@ def probe_media(path):
     return info
 
 
+def load_sync_map(sync_map_path):
+    with open(sync_map_path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+    if not isinstance(raw, dict):
+        raise ValueError("sync_map.json must be a JSON object mapping cam_id/filename to sync entries.")
+    # Support flat {cam_id: {...}} or wrapped {"cams"|"fancams"|"entries": {...}}
+    for wrapper_key in ("cams", "fancams", "entries"):
+        if wrapper_key in raw and isinstance(raw[wrapper_key], dict):
+            return raw[wrapper_key]
+    return raw
+
+
+def lookup_sync_entry(sync_map, cut):
+    if not sync_map:
+        return None, None
+    keys = []
+    if cut.get("cam_id"):
+        keys.append(cut["cam_id"])
+    if cut.get("clip"):
+        keys.append(cut["clip"])
+        keys.append(os.path.basename(cut["clip"]))
+        keys.append(os.path.splitext(os.path.basename(cut["clip"]))[0])
+    if cut.get("clip_display"):
+        keys.append(cut["clip_display"])
+        keys.append(os.path.basename(cut["clip_display"]))
+    for k in keys:
+        if k in sync_map and isinstance(sync_map[k], dict):
+            return k, sync_map[k]
+    # Fallback: match entry["path"] by absolute path or basename
+    clip_abs = os.path.abspath(cut["clip"]) if cut.get("clip") else None
+    clip_base = os.path.basename(clip_abs) if clip_abs else None
+    for k, entry in sync_map.items():
+        if not isinstance(entry, dict):
+            continue
+        ep = entry.get("path")
+        if ep and clip_abs and (os.path.abspath(ep) == clip_abs or os.path.basename(ep) == clip_base):
+            return k, entry
+    return None, None
+
+
+def _get_timing_meta(meta):
+    """Extract beat_dur_sec and bar_dur_sec from top-level or nested manifest meta."""
+    nested = meta.get("meta") if isinstance(meta.get("meta"), dict) else {}
+
+    def _pick(key):
+        if key in nested and nested[key] is not None:
+            return float(nested[key])
+        if key in meta and meta[key] is not None:
+            return float(meta[key])
+        return None
+
+    beat_dur = _pick("beat_dur_sec")
+    bar_dur = _pick("bar_dur_sec")
+    bpm = _pick("bpm")
+    if beat_dur is None and bpm and bpm > 0:
+        beat_dur = 60.0 / bpm
+    if bar_dur is None and beat_dur is not None:
+        bar_dur = 4.0 * beat_dur
+    if beat_dur is None and bar_dur is not None:
+        beat_dur = bar_dur / 4.0
+    return beat_dur, bar_dur
+
+
+def resolve_align_peak_to(spec, target_dur, meta):
+    """Resolve align_peak_to (float seconds or symbolic 'beat+1', '0.5*bar', 'center')."""
+    if isinstance(spec, (int, float)):
+        return float(spec), False
+    s = str(spec).strip().lower()
+    if s in ("center", "mid", "middle"):
+        return 0.5 * target_dur, True
+
+    # Try plain numeric string
+    try:
+        return float(s), False
+    except ValueError:
+        pass
+
+    beat_dur, bar_dur = _get_timing_meta(meta)
+
+    m = re.match(r"^(beat|bar)(?:\s*\+\s*([\d.]+))?$", s)
+    if m:
+        unit, mult_s = m.group(1), m.group(2)
+        mult = float(mult_s) if mult_s is not None else 1.0
+        base = beat_dur if unit == "beat" else bar_dur
+        if base is None or base <= 0:
+            raise ValueError(
+                f"align_peak_to='{spec}' requires manifest meta.beat_dur_sec (or meta.bar_dur_sec / meta.bpm)"
+            )
+        return mult * base, False
+
+    m = re.match(r"^([\d.]+)\s*\*\s*(beat|bar)$", s)
+    if m:
+        mult, unit = float(m.group(1)), m.group(2)
+        base = beat_dur if unit == "beat" else bar_dur
+        if base is None or base <= 0:
+            raise ValueError(
+                f"align_peak_to='{spec}' requires manifest meta.beat_dur_sec (or meta.bar_dur_sec / meta.bpm)"
+            )
+        return mult * base, False
+
+    m = re.match(r"^(beat|bar)\s*\*\s*([\d.]+)$", s)
+    if m:
+        unit, mult = m.group(1), float(m.group(2))
+        base = beat_dur if unit == "beat" else bar_dur
+        if base is None or base <= 0:
+            raise ValueError(
+                f"align_peak_to='{spec}' requires manifest meta.beat_dur_sec (or meta.bar_dur_sec / meta.bpm)"
+            )
+        return mult * base, False
+
+    raise ValueError(
+        f"Unsupported align_peak_to='{spec}' (expected float seconds or 'center', 'beat+N', 'N*bar')"
+    )
+
+
+def cosine_ramp_params(v_edge, v_mid, target_dur):
+    """
+    Analytical single-pass cosine slowness ramp:
+      s(x) = dy/dx = a - b*cos(2*pi*x/X)
+      y(x) = a*x - (b*X/(2*pi))*sin(2*pi*x/X),  y(X) = a*X = target_dur
+    Returns (a, b, X_src, coeff_sin).
+    """
+    s_edge = 1.0 / float(v_edge)
+    s_mid = 1.0 / float(v_mid)
+    a = 0.5 * (s_edge + s_mid)
+    b = 0.5 * (s_mid - s_edge)
+    x_src = float(target_dur) / a
+    coeff_sin = (b * x_src) / (2.0 * math.pi)
+    return a, b, x_src, coeff_sin
+
+
+def solve_cosine_ramp_x(y_target_peak, a, b, x_src, steps=20):
+    """Invert strictly monotonic y(x) = a*x - (b*X/(2*pi))*sin(2*pi*x/X) via bisection."""
+    if y_target_peak <= 0.0:
+        return 0.0
+    total_y = a * x_src
+    if y_target_peak >= total_y:
+        return x_src
+    if abs(y_target_peak - 0.5 * total_y) < 1e-9:
+        return 0.5 * x_src
+    coeff = (b * x_src) / (2.0 * math.pi)
+    two_pi_over_x = (2.0 * math.pi) / x_src
+    lo, hi = 0.0, x_src
+    for _ in range(max(12, steps)):
+        mid = 0.5 * (lo + hi)
+        ym = a * mid - coeff * math.sin(two_pi_over_x * mid)
+        if ym < y_target_peak:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def load_cut_list(cut_list_path):
     with open(cut_list_path, "r", encoding="utf-8") as f:
         raw = json.load(f)
@@ -129,17 +316,29 @@ def load_cut_list(cut_list_path):
     base_dir = os.path.dirname(os.path.abspath(cut_list_path))
     cuts = []
     for i, item in enumerate(cuts_raw):
-        clip_raw = item.get("clip") or item.get("path")
-        if not clip_raw:
-            raise ValueError(f"Cut #{i}: missing 'clip' (or 'path') field.")
-        if os.path.isabs(clip_raw) or os.path.exists(clip_raw):
-            clip_path = os.path.abspath(clip_raw)
-        else:
-            clip_path = os.path.abspath(os.path.join(base_dir, clip_raw))
+        cut_type = str(item.get("type") or "video").strip().lower()
+        if cut_type not in VALID_CUT_TYPES:
+            raise ValueError(f"Cut #{i}: unsupported type='{cut_type}' (expected video|still|blackout).")
 
-        in_sec = float(item.get("in_sec", 0.0))
+        clip_raw = item.get("clip") or item.get("path")
+        if cut_type == "blackout":
+            clip_path = None
+            clip_display = "blackout"
+        else:
+            if not clip_raw:
+                raise ValueError(f"Cut #{i}: missing 'clip' (or 'path') field.")
+            if os.path.isabs(clip_raw) or os.path.exists(clip_raw):
+                clip_path = os.path.abspath(clip_raw)
+            else:
+                clip_path = os.path.abspath(os.path.join(base_dir, clip_raw))
+            clip_display = clip_raw
+
+        in_sec_explicit = ("in_sec" in item and item["in_sec"] is not None)
+        in_sec = float(item["in_sec"]) if in_sec_explicit else 0.0
         if "dur_sec" in item and item["dur_sec"] is not None:
             dur_sec = float(item["dur_sec"])
+        elif "dur" in item and item["dur"] is not None:
+            dur_sec = float(item["dur"])
         elif "out_sec" in item and item["out_sec"] is not None:
             dur_sec = float(item["out_sec"]) - in_sec
         else:
@@ -153,47 +352,333 @@ def load_cut_list(cut_list_path):
         if shot_scale is not None:
             shot_scale = str(shot_scale).strip() or None
 
+        transition = item.get("transition")
+        if transition is not None:
+            transition = str(transition).strip().lower() or None
+
+        pulse = item.get("pulse")
+        if pulse is not None:
+            pulse = str(pulse).strip().lower() or None
+
+        zoom_raw = item.get("zoom")
+        zoom = None
+        if zoom_raw is not None:
+            if isinstance(zoom_raw, (int, float)):
+                zoom = [float(zoom_raw), float(zoom_raw)]
+            elif isinstance(zoom_raw, (list, tuple)) and len(zoom_raw) == 2:
+                zoom = [float(zoom_raw[0]), float(zoom_raw[1])]
+            else:
+                raise ValueError(f"Cut #{i}: 'zoom' must be a 2-element [start, end] array.")
+
+        speed = float(item.get("speed", 1.0)) if item.get("speed") is not None else 1.0
+
+        acoustic_lead_ms = item.get("acoustic_lead_ms")
+        if acoustic_lead_ms is not None:
+            acoustic_lead_ms = float(acoustic_lead_ms)
+
+        peak_moment_sec = item.get("peak_moment_sec")
+        if peak_moment_sec is not None:
+            peak_moment_sec = float(peak_moment_sec)
+
         cuts.append({
             "index": i,
+            "type": cut_type,
             "clip": clip_path,
-            "clip_display": clip_raw,
+            "clip_display": clip_display,
             "cam_id": cam_id,
             "shot_scale": shot_scale,
             "cluster_continue": bool(item.get("cluster_continue", False)),
             "in_sec": in_sec,
+            "in_sec_explicit": in_sec_explicit,
             "dur_sec": dur_sec,
+            "speed": speed,
+            "choreo_sync": bool(item.get("choreo_sync", False)),
+            "acoustic_lead_ms": acoustic_lead_ms,
+            "peak_moment_sec": peak_moment_sec,
+            "align_peak_to": item.get("align_peak_to"),
+            "velocity_ramp": item.get("velocity_ramp"),
+            "repeat_window": item.get("repeat_window"),
+            "zoom": zoom,
+            "cx": float(item.get("cx", 0.5)),
+            "cy": float(item.get("cy", 0.5)),
+            "transition": transition,
+            "pulse": pulse,
             "label": str(item.get("label") or f"cut_{i:02d}"),
         })
     return cuts, meta
 
 
-def validate_cuts(cuts, allow_adjacent=False):
+def compute_frame_schedule(cuts, fps_float):
+    """Compute exact cumulative integer frame schedule (eliminates beat drift across 40-80+ cuts)."""
+    cum_sec = 0.0
+    cum_frames = 0
+    for c in cuts:
+        dur = max(0.0, c["dur_sec"])
+        target_end_sec = cum_sec + dur
+        target_end_frame = int(round(target_end_sec * fps_float))
+        n_frames = max(1, target_end_frame - cum_frames)
+        c["start_frame"] = cum_frames
+        c["n_frames"] = n_frames
+        c["cut_start_sec"] = cum_frames / fps_float
+        c["actual_dur_sec"] = n_frames / fps_float
+        cum_frames += n_frames
+        cum_sec = target_end_sec
+    return cum_frames, cum_frames / fps_float
+
+
+def validate_cuts(
+    cuts,
+    allow_adjacent=False,
+    meta=None,
+    fps_float=60000.0 / 1001.0,
+    audio_offset=0.0,
+    sync_map=None,
+):
+    meta = meta or {}
     errors = []
     warnings = []
     probe_cache = {}
 
     for c in cuts:
         idx = c["index"]
+        label = c["label"]
+        ctype = c["type"]
+
+        if c["dur_sec"] <= 0:
+            errors.append(f"Cut #{idx} ({label}): dur_sec ({c['dur_sec']:.3f}) <= 0")
+            continue
+
+        target_dur = c.get("actual_dur_sec", c["dur_sec"])
+        n_frames = c.get("n_frames", max(1, int(round(target_dur * fps_float))))
+
+        if c["transition"] not in VALID_TRANSITIONS:
+            errors.append(
+                f"Cut #{idx} ({label}): unsupported transition='{c['transition']}' (expected cut|flash)"
+            )
+        if c["pulse"] not in VALID_PULSES:
+            errors.append(
+                f"Cut #{idx} ({label}): unsupported pulse='{c['pulse']}' (expected none|drop_kick)"
+            )
+
+        # Blackout cut validation
+        if ctype == "blackout":
+            if idx == 0:
+                errors.append(
+                    f"Cut #0 ({label}): type='blackout' is forbidden on Cut #0 "
+                    f"(Frame-0 poster lock requires a bright opening frame)"
+                )
+            c["src_consumed_sec"] = 0.0
+            continue
+
+        # Still cut validation
+        if ctype == "still":
+            path = c["clip"]
+            if not path or not os.path.exists(path):
+                errors.append(f"Cut #{idx} ({label}): still image not found: {path}")
+                continue
+            try:
+                from PIL import Image
+                with Image.open(path) as im:
+                    im.verify()
+            except ImportError:
+                errors.append(f"Cut #{idx} ({label}): Pillow is required for type='still' cuts")
+                continue
+            except Exception as exc:
+                errors.append(f"Cut #{idx} ({label}): invalid still image '{path}': {exc}")
+                continue
+            z = c["zoom"] or [1.0, 1.0]
+            if z[0] < 1.0 or z[1] < 1.0:
+                errors.append(f"Cut #{idx} ({label}): still zoom values must be >= 1.0 (got {z})")
+            c["zoom"] = z
+            c["src_consumed_sec"] = 0.0
+            continue
+
+        # Video cut validation
         path = c["clip"]
-        if not os.path.exists(path):
-            errors.append(f"Cut #{idx} ({c['label']}): clip not found: {path}")
+        if not path or not os.path.exists(path):
+            errors.append(f"Cut #{idx} ({label}): clip not found: {path}")
             continue
         if path not in probe_cache:
             probe_cache[path] = probe_media(path)
         info = probe_cache[path]
         if info["video"] is None:
-            errors.append(f"Cut #{idx} ({c['label']}): no video stream in {path}")
+            errors.append(f"Cut #{idx} ({label}): no video stream in {path}")
             continue
         clip_dur = info["duration"]
         c["clip_duration"] = clip_dur
-        if c["in_sec"] < 0:
-            errors.append(f"Cut #{idx} ({c['label']}): in_sec ({c['in_sec']:.3f}) < 0")
-        if c["dur_sec"] <= 0:
-            errors.append(f"Cut #{idx} ({c['label']}): dur_sec ({c['dur_sec']:.3f}) <= 0")
-        if c["in_sec"] + c["dur_sec"] > clip_dur + 0.05:
+
+        if c["speed"] <= 0:
+            errors.append(f"Cut #{idx} ({label}): speed ({c['speed']}) must be > 0")
+            continue
+
+        vr = c.get("velocity_ramp")
+        rw = c.get("repeat_window")
+        if vr and rw:
+            errors.append(f"Cut #{idx} ({label}): cannot combine 'velocity_ramp' and 'repeat_window' on the same cut")
+            continue
+
+        # Validate velocity_ramp params
+        ramp_params = None
+        if vr is not None:
+            if not isinstance(vr, dict) or "v_edge" not in vr or "v_mid" not in vr:
+                errors.append(f"Cut #{idx} ({label}): velocity_ramp must be {{\"v_edge\": float, \"v_mid\": float}}")
+                continue
+            v_edge = float(vr["v_edge"])
+            v_mid = float(vr["v_mid"])
+            if v_edge <= 0 or v_mid <= 0:
+                errors.append(f"Cut #{idx} ({label}): velocity_ramp v_edge/v_mid must be > 0")
+                continue
+            ramp_params = cosine_ramp_params(v_edge, v_mid, target_dur)
+            c["_ramp_params"] = ramp_params
+
+        # Validate repeat_window params
+        rw_params = None
+        if rw is not None:
+            if not isinstance(rw, dict):
+                errors.append(f"Cut #{idx} ({label}): repeat_window must be a JSON object")
+                continue
+            rep_dur_raw = rw.get("dur", rw.get("dur_sec"))
+            if rep_dur_raw is None or float(rep_dur_raw) <= 0:
+                errors.append(f"Cut #{idx} ({label}): repeat_window requires positive 'dur'")
+                continue
+            rep_dur = float(rep_dur_raw)
+            rep_count = int(rw.get("count", 2))
+            rep_mode = str(rw.get("mode", "forward")).strip().lower()
+            if rep_count < 1:
+                errors.append(f"Cut #{idx} ({label}): repeat_window 'count' must be >= 1")
+                continue
+            if rep_mode not in ("forward", "pingpong"):
+                errors.append(f"Cut #{idx} ({label}): repeat_window mode must be 'forward' or 'pingpong'")
+                continue
+            rep_frames = int(round(rep_dur * fps_float))
+            if rep_mode == "pingpong" and rep_frames < 3:
+                errors.append(
+                    f"Cut #{idx} ({label}): repeat_window dur={rep_dur:.3f}s is too short for pingpong "
+                    f"(need >= 3 frames = {3.0 / fps_float:.3f}s)"
+                )
+                continue
+            rep_frames = max(1, rep_frames)
+            if rep_mode == "forward":
+                bounce_frames = rep_count * rep_frames
+                n_fwd = rep_count
+            else:
+                n_fwd = max(2, rep_count)
+                bounce_frames = n_fwd * rep_frames + (n_fwd - 1) * (rep_frames - 2)
+            rel_frames = max(0, n_frames - bounce_frames)
+            rw_params = {
+                "dur": rep_dur,
+                "count": rep_count,
+                "mode": rep_mode,
+                "rep_frames": rep_frames,
+                "n_fwd": n_fwd,
+                "bounce_frames": bounce_frames,
+                "rel_frames": rel_frames,
+            }
+            c["_rw_params"] = rw_params
+
+        # Compute source duration consumed by this cut
+        if ramp_params is not None:
+            src_consumed = ramp_params[2]  # X_src
+        elif rw_params is not None:
+            src_consumed = (rw_params["rep_frames"] + rw_params["rel_frames"]) / fps_float
+        else:
+            src_consumed = target_dur * c["speed"]
+        c["src_consumed_sec"] = src_consumed
+
+        has_align = (c.get("peak_moment_sec") is not None and c.get("align_peak_to") is not None)
+        if c["choreo_sync"] and has_align:
             errors.append(
-                f"Cut #{idx} ({c['label']}): in_sec + dur_sec = {c['in_sec'] + c['dur_sec']:.3f}s "
-                f"exceeds clip duration {clip_dur:.3f}s ({os.path.basename(path)})"
+                f"Cut #{idx} ({label}): cannot combine 'choreo_sync': true with 'peak_moment_sec'+'align_peak_to'"
+            )
+            continue
+
+        # 1. Choreo-Sync in_sec calculation
+        if c["choreo_sync"]:
+            if not sync_map:
+                errors.append(
+                    f"Cut #{idx} ({label}): 'choreo_sync': true requires --choreo-sync-map <sync_map.json>"
+                )
+                continue
+            key_used, entry = lookup_sync_entry(sync_map, c)
+            if entry is None:
+                errors.append(
+                    f"Cut #{idx} ({label}): choreo_sync entry not found in sync_map for "
+                    f"cam_id='{c['cam_id']}' / clip='{os.path.basename(path)}'"
+                )
+                continue
+            if not entry.get("matched", False):
+                errors.append(
+                    f"Cut #{idx} ({label}): choreo_sync entry '{key_used}' has matched=false"
+                )
+                continue
+            offset_0 = entry.get("offset_0")
+            if offset_0 is None:
+                offset_0 = entry.get("offset_0_sec")
+            if offset_0 is None:
+                errors.append(
+                    f"Cut #{idx} ({label}): choreo_sync entry '{key_used}' missing 'offset_0'"
+                )
+                continue
+            drift_rate = float(entry.get("drift_rate", 0.0))
+            lead_ms = (
+                c["acoustic_lead_ms"]
+                if c["acoustic_lead_ms"] is not None
+                else float(entry.get("acoustic_lead_ms", 0.0))
+            )
+            studio_t = c.get("cut_start_sec", 0.0) + audio_offset
+            c["in_sec"] = float(offset_0) + (1.0 + drift_rate) * studio_t + (lead_ms / 1000.0)
+            c["_sync_key"] = key_used
+
+        # 2. Internal Peak-to-Beat alignment in_sec calculation
+        elif has_align:
+            try:
+                align_sec, is_center = resolve_align_peak_to(c["align_peak_to"], target_dur, meta)
+            except ValueError as exc:
+                errors.append(f"Cut #{idx} ({label}): {exc}")
+                continue
+            if align_sec < 0.0 or align_sec > target_dur + 1e-6:
+                errors.append(
+                    f"Cut #{idx} ({label}): align_peak_to resolved to {align_sec:.3f}s, "
+                    f"outside cut duration [0, {target_dur:.3f}s]"
+                )
+                continue
+            if ramp_params is not None:
+                a, b, x_src, _ = ramp_params
+                x_peak = (0.5 * x_src) if is_center else solve_cosine_ramp_x(align_sec, a, b, x_src)
+            else:
+                x_peak = align_sec * c["speed"]
+            c["in_sec"] = c["peak_moment_sec"] - x_peak
+            if c["in_sec"] < 0.0:
+                missing_ms = (-c["in_sec"]) * 1000.0
+                errors.append(
+                    f"Cut #{idx} ({label}): peak_moment_sec={c['peak_moment_sec']:.3f}s aligned to "
+                    f"{align_sec:.3f}s yields in_sec={c['in_sec']:.3f}s < 0 "
+                    f"(missing {missing_ms:.1f}ms of source lead-in)"
+                )
+                continue
+            if c["in_sec"] + src_consumed > clip_dur + 0.05:
+                missing_ms = (c["in_sec"] + src_consumed - clip_dur) * 1000.0
+                errors.append(
+                    f"Cut #{idx} ({label}): peak-aligned in_sec ({c['in_sec']:.3f}s) + "
+                    f"src_consumed ({src_consumed:.3f}s) = {c['in_sec'] + src_consumed:.3f}s exceeds "
+                    f"clip duration {clip_dur:.3f}s (missing {missing_ms:.1f}ms of source tail; "
+                    f"{os.path.basename(path)})"
+                )
+                continue
+
+        # Standard bounds checks
+        if c["in_sec"] < 0:
+            missing_ms = (-c["in_sec"]) * 1000.0
+            errors.append(
+                f"Cut #{idx} ({label}): in_sec ({c['in_sec']:.3f}s) < 0 "
+                f"(short by {missing_ms:.1f}ms)"
+            )
+        if c["in_sec"] + src_consumed > clip_dur + 0.05:
+            missing_ms = (c["in_sec"] + src_consumed - clip_dur) * 1000.0
+            errors.append(
+                f"Cut #{idx} ({label}): in_sec + src_consumed = {c['in_sec'] + src_consumed:.3f}s "
+                f"exceeds clip duration {clip_dur:.3f}s (short by {missing_ms:.1f}ms; "
+                f"{os.path.basename(path)})"
             )
 
     # Check adjacent same-file / same-cam cuts (supporting <=3-cut outfit mini-clusters via cluster_continue)
@@ -201,8 +686,16 @@ def validate_cuts(cuts, allow_adjacent=False):
     for i in range(1, len(cuts)):
         prev = cuts[i - 1]
         cur = cuts[i]
-        same_file = (prev["clip"] == cur["clip"])
-        same_cam = (prev["cam_id"] is not None and cur["cam_id"] is not None and prev["cam_id"] == cur["cam_id"])
+        if prev["type"] == "blackout" or cur["type"] == "blackout":
+            cluster_len = 1
+            continue
+
+        same_file = (prev["clip"] is not None and prev["clip"] == cur["clip"])
+        same_cam = (
+            prev["cam_id"] is not None
+            and cur["cam_id"] is not None
+            and prev["cam_id"] == cur["cam_id"]
+        )
 
         if same_file:
             cluster_len = (cluster_len + 1) if same_cam else 1
@@ -256,8 +749,21 @@ def validate_cuts(cuts, allow_adjacent=False):
         sys.exit(2)
 
 
-def run_blackdetect(video_path, total_dur, fade_in, fade_out):
-    """Run ffmpeg blackdetect (d=0.015 catches 1-frame 59.94fps gaps) and classify expected fades vs unintended gaps."""
+def _merge_intervals(intervals, gap_tol=0.06):
+    if not intervals:
+        return []
+    ordered = sorted(intervals, key=lambda x: x[0])
+    merged = [list(ordered[0])]
+    for st, en in ordered[1:]:
+        if st <= merged[-1][1] + gap_tol:
+            merged[-1][1] = max(merged[-1][1], en)
+        else:
+            merged.append([st, en])
+    return [(a, b) for a, b in merged]
+
+
+def run_blackdetect(video_path, total_dur, fade_in, fade_out, whitelisted_black=None):
+    """Run ffmpeg blackdetect (d=0.015 catches 1-frame 59.94fps gaps) and classify expected fades/blackouts vs unintended gaps."""
     cmd = [
         "ffmpeg", "-hide_banner", "-loglevel", "info",
         "-i", video_path,
@@ -269,20 +775,28 @@ def run_blackdetect(video_path, total_dur, fade_in, fade_out):
         sys.stderr.write(res.stderr)
         raise subprocess.CalledProcessError(res.returncode, cmd)
 
+    # Combine expected fade intervals and intentional blackout intervals into unified whitelist
+    expected_intervals = list(whitelisted_black or [])
+    if fade_in > 0:
+        expected_intervals.append((0.0, fade_in + 0.20))
+    if fade_out > 0:
+        expected_intervals.append((max(0.0, total_dur - fade_out - 0.20), total_dur + 0.20))
+    merged_expected = _merge_intervals(expected_intervals, gap_tol=0.08)
+
     pattern = re.compile(
         r"black_start:(?P<start>[\d.]+)\s+black_end:(?P<end>[\d.]+)\s+black_duration:(?P<dur>[\d.]+)"
     )
     all_hits = []
     unintended = []
+    tol = 0.08
     for m in pattern.finditer(res.stderr):
         st = float(m.group("start"))
         en = float(m.group("end"))
         du = float(m.group("dur"))
         hit = {"start": st, "end": en, "duration": du}
         all_hits.append(hit)
-        is_intro = (fade_in > 0) and (st <= 0.08) and (en <= fade_in + 0.20)
-        is_outro = (fade_out > 0) and (st >= max(0.0, total_dur - fade_out - 0.20))
-        if not (is_intro or is_outro):
+        covered = any((st >= b_st - tol and en <= b_en + tol) for b_st, b_en in merged_expected)
+        if not covered:
             unintended.append(hit)
     return all_hits, unintended
 
@@ -348,6 +862,10 @@ def _load_pil_font(size):
 
 
 def _cut_kind(c):
+    if c.get("type") == "blackout":
+        return "BLACKOUT"
+    if c.get("type") == "still":
+        return "STILL"
     blob = " ".join(
         str(c.get(k) or "") for k in ("clip_display", "cam_id", "shot_scale", "label")
     ).lower()
@@ -374,14 +892,12 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
     if n_cuts == 0:
         return []
 
-    # Always include Cut #0, last cut, every split/stack2 cut, and every FOCAL-PUSH cut.
-    # Include ALL cuts when <= 36; otherwise dense uniform sampling + all mandatory cuts.
     if n_cuts <= 36:
         selected = list(cuts)
     else:
         mandatory_idx = {0, n_cuts - 1}
         for c in cuts:
-            if _cut_kind(c) in ("SPLIT", "FOCAL"):
+            if _cut_kind(c) in ("SPLIT", "FOCAL", "STILL", "BLACKOUT"):
                 mandatory_idx.add(c["index"])
         target_n = max(len(mandatory_idx), 36)
         step = (n_cuts - 1) / float(max(1, target_n - 1))
@@ -471,17 +987,42 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
                     h_bg, h_fg = (196, 128, 18), (16, 16, 16)
                 elif kind == "FOCAL":
                     h_bg, h_fg = (24, 124, 158), (255, 255, 255)
+                elif kind == "STILL":
+                    h_bg, h_fg = (118, 54, 156), (255, 255, 255)
+                elif kind == "BLACKOUT":
+                    h_bg, h_fg = (18, 20, 26), (210, 215, 224)
                 else:
                     h_bg, h_fg = (36, 42, 54), (232, 236, 244)
 
                 draw.rectangle([px, py, px + pair_w - 1, py + hdr_h - 1], fill=h_bg)
-                cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
-                scale_s = c["shot_scale"] or kind
-                out_sec = c["in_sec"] + c["actual_dur_sec"]
-                hdr_txt = (
-                    f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | {scale_s} | "
-                    f"in={c['in_sec']:.2f}..{out_sec:.2f}s"
-                )
+                if c["type"] == "blackout":
+                    hdr_txt = (
+                        f"#{c['index']:02d} | t={t_start:.2f}s | BLACKOUT | "
+                        f"dur={c['actual_dur_sec']:.2f}s | {c['label'][:20]}"
+                    )
+                elif c["type"] == "still":
+                    cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
+                    z = c.get("zoom") or [1.0, 1.0]
+                    hdr_txt = (
+                        f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | STILL | "
+                        f"dur={c['actual_dur_sec']:.2f}s z={z[0]:.2f}->{z[1]:.2f}"
+                    )
+                else:
+                    cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
+                    scale_s = c["shot_scale"] or kind
+                    tags = []
+                    if c.get("velocity_ramp"):
+                        tags.append("RAMP")
+                    if c.get("repeat_window"):
+                        tags.append("REP")
+                    if c.get("choreo_sync"):
+                        tags.append("SYNC")
+                    tag_s = ("[" + "+".join(tags) + "] ") if tags else ""
+                    out_sec = c["in_sec"] + c.get("src_consumed_sec", c["actual_dur_sec"])
+                    hdr_txt = (
+                        f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | {tag_s}{scale_s} | "
+                        f"in={c['in_sec']:.2f}..{out_sec:.2f}s"
+                    )
                 draw.text((px + 6, py + 7), hdr_txt, fill=h_fg, font=font_hdr)
 
                 for sub_i, (fp, tag) in enumerate(((p_first, "IN +0.05s"), (p_mid, "MID 50%"))):
@@ -490,7 +1031,6 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
                     with Image.open(fp) as im:
                         resized = im.convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
                         sheet.paste(resized, (fx, fy))
-                    # Dashed y=10% head-slice check guide
                     hy = fy + int(round(tile_h * 0.10))
                     cur = fx
                     while cur < fx + tile_w:
@@ -510,6 +1050,223 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _fx_filters_for_cut(c, width, height):
+    """Build opt-in kinetic punctuation filters (flash bloom & bass zoom-pump) starting at segment t=0."""
+    filters = []
+    if c.get("transition") == "flash":
+        filters.append(FLASH_VF)
+    if c.get("pulse") == "drop_kick":
+        filters.append(
+            f"scale=w='max({width},trunc(iw*(1+0.045*pow(max(0,1-t/0.18),2))/4)*4)':"
+            f"h='max({height},trunc(ih*(1+0.045*pow(max(0,1-t/0.18),2))/4)*4)':"
+            f"eval=frame:flags=bicubic,"
+            f"crop={width}:{height}:'(iw-{width})/2':'(ih-{height})/2'"
+        )
+    return filters
+
+
+def render_blackout_segment(c, seg_path, width, height, fps_str):
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "lavfi", "-i", f"color=c=black:s={width}x{height}:r={fps_str}",
+        "-vf", "setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+        "-frames:v", str(c["n_frames"]),
+        "-an",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
+        "-pix_fmt", "yuv420p",
+        "-r", fps_str,
+        "-video_track_timescale", "60000",
+        seg_path,
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def render_still_segment(c, seg_path, width, height, fps_str):
+    """Sub-pixel Pillow float-box cubic ease-out zoom piped rawvideo to ffmpeg (zero zoompan jitter)."""
+    from PIL import Image
+
+    n_frames = c["n_frames"]
+    z0, z1 = c.get("zoom") or [1.0, 1.0]
+    cx_norm = min(1.0, max(0.0, c.get("cx", 0.5)))
+    cy_norm = min(1.0, max(0.0, c.get("cy", 0.5)))
+
+    im = Image.open(c["clip"]).convert("RGB")
+    iw, ih = im.size
+    target_ar = width / float(height)
+    src_ar = iw / float(ih)
+    if src_ar > target_ar:
+        base_h = float(ih)
+        base_w = base_h * target_ar
+    else:
+        base_w = float(iw)
+        base_h = base_w / target_ar
+    cx_px = iw * cx_norm
+    cy_px = ih * cy_norm
+
+    vfilters = _fx_filters_for_cut(c, width, height)
+    vfilters.append("setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", fps_str, "-i", "-",
+        "-vf", ",".join(vfilters),
+        "-frames:v", str(n_frames),
+        "-an",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
+        "-pix_fmt", "yuv420p",
+        "-r", fps_str,
+        "-video_track_timescale", "60000",
+        seg_path,
+    ]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    try:
+        static_bytes = None
+        is_static = abs(z1 - z0) < 1e-6
+        for fi in range(n_frames):
+            if is_static and static_bytes is not None:
+                proc.stdin.write(static_bytes)
+                continue
+            p = (fi / float(max(1, n_frames - 1))) if n_frames > 1 else 0.0
+            ease = 1.0 - (1.0 - p) ** 3  # cubic ease-out
+            z = z0 + (z1 - z0) * ease
+            bw = base_w / z
+            bh = base_h / z
+            x0 = max(0.0, min(iw - bw, cx_px - bw * 0.5))
+            y0 = max(0.0, min(ih - bh, cy_px - bh * 0.5))
+            box = (x0, y0, x0 + bw, y0 + bh)
+            frame = im.resize((width, height), Image.Resampling.BICUBIC, box=box)
+            raw_bytes = frame.tobytes()
+            if is_static:
+                static_bytes = raw_bytes
+            proc.stdin.write(raw_bytes)
+        proc.stdin.close()
+        ret = proc.wait()
+        if ret != 0:
+            raise subprocess.CalledProcessError(ret, cmd)
+    except Exception:
+        if proc.stdin and not proc.stdin.closed:
+            proc.stdin.close()
+        proc.kill()
+        proc.wait()
+        raise
+
+
+def render_repeat_segment(c, seg_path, width, height, fps_str):
+    """Micro-bounce beat-repeat echo (forward loop or zero-freeze pingpong boomerang + release)."""
+    rw = c["_rw_params"]
+    rep_frames = rw["rep_frames"]
+    rel_frames = rw["rel_frames"]
+    mode = rw["mode"]
+    n_fwd = rw["n_fwd"]
+
+    pre_norm = (
+        f"[0:v]setpts=PTS-STARTPTS,"
+        f"tpad=stop_mode=clone:stop_duration=0.25,"
+        f"fps={fps_str}:round=near,"
+        f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={width}:{height}"
+    )
+
+    post_filters = ["setpts=PTS-STARTPTS"] + _fx_filters_for_cut(c, width, height) + [
+        "setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
+    ]
+    post_chain = ",".join(post_filters)
+
+    if mode == "forward":
+        loop_cnt = max(0, rw["count"] - 1)
+        if rel_frames > 0:
+            fg = (
+                f"{pre_norm},split=2[sr][sl];"
+                f"[sr]trim=start_frame=0:end_frame={rep_frames},setpts=PTS-STARTPTS,"
+                f"loop=loop={loop_cnt}:size={rep_frames}:start=0,setpts=PTS-STARTPTS[rep];"
+                f"[sl]trim=start_frame={rep_frames}:end_frame={rep_frames + rel_frames},setpts=PTS-STARTPTS[rel];"
+                f"[rep][rel]concat=n=2:v=1:a=0,{post_chain}[outv]"
+            )
+        else:
+            fg = (
+                f"{pre_norm},"
+                f"trim=start_frame=0:end_frame={rep_frames},setpts=PTS-STARTPTS,"
+                f"loop=loop={loop_cnt}:size={rep_frames}:start=0,{post_chain}[outv]"
+            )
+    else:
+        # Ping-pong: fwd(0..F-1) -> rev(F-2..1) -> fwd(0..F-1) ... -> release(F..F+R)
+        # Zero turnaround freeze because reverse uses trim=start_frame=1:end_frame=F-1!
+        legs = []
+        for k in range(n_fwd):
+            legs.append(("fwd", 0, rep_frames))
+            if k < n_fwd - 1:
+                legs.append(("rev", 1, rep_frames - 1))
+        if rel_frames > 0:
+            legs.append(("rel", rep_frames, rep_frames + rel_frames))
+
+        n_legs = len(legs)
+        split_labels = "".join(f"[s{i}]" for i in range(n_legs))
+        parts = [f"{pre_norm},split={n_legs}{split_labels}"]
+        cat_labels = []
+        for i, (kind, sf, ef) in enumerate(legs):
+            if kind == "rev":
+                parts.append(f"[s{i}]trim=start_frame={sf}:end_frame={ef},reverse,setpts=PTS-STARTPTS[p{i}]")
+            else:
+                parts.append(f"[s{i}]trim=start_frame={sf}:end_frame={ef},setpts=PTS-STARTPTS[p{i}]")
+            cat_labels.append(f"[p{i}]")
+        parts.append(f"{''.join(cat_labels)}concat=n={n_legs}:v=1:a=0,{post_chain}[outv]")
+        fg = ";".join(parts)
+
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", f"{c['in_sec']:.4f}",
+        "-i", c["clip"],
+        "-filter_complex", fg,
+        "-map", "[outv]",
+        "-frames:v", str(c["n_frames"]),
+        "-an",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
+        "-pix_fmt", "yuv420p",
+        "-r", fps_str,
+        "-video_track_timescale", "60000",
+        seg_path,
+    ]
+    subprocess.run(cmd, check=True)
+
+
+def render_video_segment(c, seg_path, width, height, fps_str):
+    """Render standard video cut or single-pass analytical cosine velocity ramp with optional FX."""
+    vfilters = ["setpts=PTS-STARTPTS"]
+
+    ramp_params = c.get("_ramp_params")
+    if ramp_params is not None:
+        a, _, x_src, coeff_sin = ramp_params
+        sign = "-" if coeff_sin >= 0 else "+"
+        setpts_expr = f"({a:.6f}*T{sign}{abs(coeff_sin):.6f}*sin(2*PI*T/{x_src:.6f}))/TB"
+        vfilters.append(f"setpts='{setpts_expr}'")
+    elif abs(c.get("speed", 1.0) - 1.0) > 1e-6:
+        vfilters.append(f"setpts=(PTS-STARTPTS)/{c['speed']:.6f}")
+
+    vfilters.extend([
+        "tpad=stop_mode=clone:stop_duration=0.25",
+        f"fps={fps_str}:round=near",
+        f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos",
+        f"crop={width}:{height}",
+    ])
+    vfilters.extend(_fx_filters_for_cut(c, width, height))
+    vfilters.append("setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-ss", f"{c['in_sec']:.4f}",
+        "-i", c["clip"],
+        "-vf", ",".join(vfilters),
+        "-frames:v", str(c["n_frames"]),
+        "-an",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
+        "-pix_fmt", "yuv420p",
+        "-r", fps_str,
+        "-video_track_timescale", "60000",
+        seg_path,
+    ]
+    subprocess.run(cmd, check=True)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Assemble a zero-drift beat-synced multi-fancam compilation MP4 with audio & QA."
@@ -525,6 +1282,8 @@ def main():
     ap.add_argument("--bufsize", default="28M", help="Master x264 -bufsize (default: 28M)")
     ap.add_argument("--audio-bitrate", default="256k", help="AAC stereo bitrate (default: 256k)")
     ap.add_argument("--audio-offset", type=float, default=None, help="Audio start offset in seconds (default: 0.0 or JSON)")
+    ap.add_argument("--choreo-sync-map", default=None, help="Optional sync_map.json from sync_choreo.py for per-cut choreo_sync: true")
+    ap.add_argument("--grade", choices=VALID_GRADES, default=None, help="Optional YUV-native cohesive filmic gloss (default: none)")
     ap.add_argument("--fade-in", type=float, default=None, help="Intro video fade-in seconds (default: 0.0 or JSON; keep 0.0 for Discord/HTML5 Frame-0 poster lock)")
     ap.add_argument("--fade-out", type=float, default=None, help="Outro video+audio fade-out seconds (default: 1.20 or JSON)")
     ap.add_argument("--poster-out", default=None, help="Optional path (.jpg) to export exact Frame 0 (t=0.00s) poster thumbnail for Visual QA")
@@ -549,7 +1308,6 @@ def main():
     fps_float = float(fps_frac)
 
     cuts, meta = load_cut_list(args.cut_list)
-    validate_cuts(cuts, allow_adjacent=args.allow_adjacent)
 
     audio_offset = float(
         args.audio_offset if args.audio_offset is not None else meta.get("audio_offset", 0.0)
@@ -560,22 +1318,36 @@ def main():
     fade_out = float(
         args.fade_out if args.fade_out is not None else meta.get("fade_out", 1.20)
     )
+    grade = args.grade if args.grade is not None else str(meta.get("grade", "none")).strip().lower()
+    if grade not in GRADE_FILTERS:
+        sys.exit(f"Error: invalid grade '{grade}' (expected one of {', '.join(VALID_GRADES)}).")
 
-    # Compute exact cumulative integer frame schedule (eliminates beat drift across 40-80+ cuts)
-    cum_sec = 0.0
-    cum_frames = 0
-    for c in cuts:
-        target_end_sec = cum_sec + c["dur_sec"]
-        target_end_frame = int(round(target_end_sec * fps_float))
-        n_frames = max(1, target_end_frame - cum_frames)
-        c["start_frame"] = cum_frames
-        c["n_frames"] = n_frames
-        c["actual_dur_sec"] = n_frames / fps_float
-        cum_frames += n_frames
-        cum_sec = target_end_sec
+    sync_map = None
+    sync_map_path = args.choreo_sync_map or meta.get("choreo_sync_map")
+    if sync_map_path:
+        if not os.path.isabs(sync_map_path) and not os.path.exists(sync_map_path):
+            sync_map_path = os.path.join(os.path.dirname(os.path.abspath(args.cut_list)), sync_map_path)
+        if not os.path.exists(sync_map_path):
+            sys.exit(f"Error: choreo sync map not found: {sync_map_path}")
+        sync_map = load_sync_map(sync_map_path)
 
-    total_frames = cum_frames
-    total_dur = total_frames / fps_float
+    # Compute exact cumulative integer frame schedule first so choreo_sync & align_peak_to have exact timestamps
+    total_frames, total_dur = compute_frame_schedule(cuts, fps_float)
+
+    validate_cuts(
+        cuts,
+        allow_adjacent=args.allow_adjacent,
+        meta=meta,
+        fps_float=fps_float,
+        audio_offset=audio_offset,
+        sync_map=sync_map,
+    )
+
+    whitelisted_black = [
+        (c["start_frame"] / fps_float, (c["start_frame"] + c["n_frames"]) / fps_float)
+        for c in cuts
+        if c["type"] == "blackout"
+    ]
 
     audio_info = probe_media(args.audio_file)
     if audio_info["duration"] > 0 and (audio_info["duration"] - audio_offset) < (total_dur - 0.10):
@@ -590,39 +1362,23 @@ def main():
 
     tmp_dir = tempfile.mkdtemp(prefix="comp_asm_")
     try:
+        grade_note = f", grade={grade}" if grade != "none" else ""
         print(
             f"Assembling {len(cuts)} cuts -> {args.width}x{args.height} @ {fps_float:.3f}fps "
-            f"({total_frames} frames, {total_dur:.3f}s, fade_in={fade_in:.2f}s, fade_out={fade_out:.2f}s)"
+            f"({total_frames} frames, {total_dur:.3f}s, fade_in={fade_in:.2f}s, fade_out={fade_out:.2f}s{grade_note})"
         )
 
         concat_lines = []
-        seg_vf = (
-            f"setpts=PTS-STARTPTS,"
-            f"tpad=stop_mode=clone:stop_duration=0.25,"
-            f"fps={fps_str}:round=near,"
-            f"scale={args.width}:{args.height}:force_original_aspect_ratio=increase:flags=lanczos,"
-            f"crop={args.width}:{args.height},"
-            f"setsar=1,format=yuv420p,"
-            f"setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709"
-        )
-
         for c in cuts:
             seg_path = os.path.join(tmp_dir, f"seg_{c['index']:04d}.mp4")
-            seg_cmd = [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-ss", f"{c['in_sec']:.4f}",
-                "-i", c["clip"],
-                "-vf", seg_vf,
-                "-frames:v", str(c["n_frames"]),
-                "-an",
-                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10",
-                "-pix_fmt", "yuv420p",
-                "-r", fps_str,
-                "-video_track_timescale", "60000",
-                seg_path,
-            ]
-            subprocess.run(seg_cmd, check=True)
-            # Escape single quotes for ffmpeg concat demuxer
+            if c["type"] == "blackout":
+                render_blackout_segment(c, seg_path, args.width, args.height, fps_str)
+            elif c["type"] == "still":
+                render_still_segment(c, seg_path, args.width, args.height, fps_str)
+            elif c.get("_rw_params") is not None:
+                render_repeat_segment(c, seg_path, args.width, args.height, fps_str)
+            else:
+                render_video_segment(c, seg_path, args.width, args.height, fps_str)
             escaped = seg_path.replace("'", "'\\''")
             concat_lines.append(f"file '{escaped}'")
 
@@ -630,8 +1386,10 @@ def main():
         with open(concat_list_path, "w", encoding="utf-8") as f:
             f.write("\n".join(concat_lines) + "\n")
 
-        # Master video filters (intro fade-in & outro fade-out)
+        # Master video filters (opt-in cohesive YUV-native gloss + intro fade-in & outro fade-out)
         master_vfilters = ["setpts=PTS-STARTPTS"]
+        if GRADE_FILTERS[grade]:
+            master_vfilters.append(GRADE_FILTERS[grade])
         if fade_in > 0:
             master_vfilters.append(f"fade=t=in:st=0:d={min(fade_in, total_dur):.3f}")
         if fade_out > 0:
@@ -710,11 +1468,13 @@ def main():
             render_cut_qa_sheets(args.output, cuts, fps_float, out_info["duration"], args.cut_qa_out)
 
         # Automatic blackdetect QA check (d=0.015 catches 1-frame 59.94fps gaps)
-        all_black, unintended = run_blackdetect(args.output, out_info["duration"], fade_in, fade_out)
+        all_black, unintended = run_blackdetect(
+            args.output, out_info["duration"], fade_in, fade_out, whitelisted_black=whitelisted_black
+        )
         if not unintended:
             print(
                 f"Blackdetect QA: PASS (0 unintended black intervals; "
-                f"{len(all_black)} expected fade interval(s))"
+                f"{len(whitelisted_black)} intentional blackout(s), {len(all_black)} total expected interval(s))"
             )
         else:
             sys.stderr.write(
