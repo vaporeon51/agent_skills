@@ -47,7 +47,7 @@ This skill owns **multi-clip compilation orchestration**: uniform canvas locking
    |---|---|---|---|
    | **`3:4` Portrait *(Default)*** | **`1080x1440`** | `stack2` ONLY | Cinematic width preserving hips, arms, and hair fans across portrait feeds. |
    | **`9:16` Tall Vertical** | **`1080x1920`** | `stack2` ONLY | Full-bleed mobile Shorts / Reels / TikTok delivery. |
-   | **`16:9` Widescreen** | **`1920x1080`** | `triptych` or `side2` | Desktop / TV widescreen edits from horizontal 4K cams. |
+   | **`16:9` Widescreen** | **`1920x1080`** | `twin_zoom`, `triptych`, or `side2` | Desktop / TV widescreen edits (`608+1312` dual-scale zoom, `608+704+608` triptychs, full-frame gaze resets). |
    Pass `--strict-res` (and `--min-crop-h <target_height>`) on every `render_clip.py` call so pre-scale crop resolution meets output pixels (`upscale <= 1.15x`).
 
 ---
@@ -84,8 +84,8 @@ Lock all **6 Abstract Taste Dimensions** from [editorial_taste.md](./references/
 2. **D2 30:1 Pacing Dynamic Range**: Contrast `300–500ms` impulses (`1-1-2` bursts, 1-beat drum-fill swaps) against unbroken `6–12s` hypnotic holds + a **`3–5s` Mid-Drop Slow-Mo Gaze Trap** inside pounding bass climaxes.
 3. **D3 5-Act Erotic Arc & Choreo Sync**: `Hook (0:00) → Escalate (heat 1/2→3) → Edging Trough → Choreo/Chromatic Overload → Breathless Afterglow` (drop ALL splits/FX on the final `4–6s` into one pure tight slow-mo eye-contact fade). Use `choreo_sync: true` for mid-move match cuts and `<=3`-cut `cluster_continue: true` outfit mini-clusters where angles shift cleanly.
 4. **D4 Chromatic Chapters, Stills & Gloss**: Group lighting/palettes into **4–8 bar Chromatic World Chapters**, deploy razor-sharp editorial stills (zero blurry freeze-frames), and opt into `--grade glossy` for cohesive finish.
-5. **D5 Canvas-Native Multi-Panel Accents (Opt-In)**: Full-bleed default (`80–100%`), plus `<=8–10s` peak accents (`stack2` portrait; `triptych`/`side2` widescreen).
-6. **D6 Kinetic Restraint & Frame-0 Lock**: Hard cuts (`75–85%`) + surgical kinetic FX (`~15–25%` max — NEVER spam!). Default `fade_in = 0.0` with bright `poster_ok: true` Frame 0 (`blackout` forbidden on Cut #0).
+5. **D5 Canvas-Native Multi-Panel Accents (Opt-In)**: Full-bleed default (`80–100%` portrait; `16:9` also supports `608+1312` frame-locked `twin_zoom` with `--flip-sides` & Bar-3 `--swap-hero-at` swaps, `608+704+608` `triptych`, and mandatory **Full-Frame `16:9` Gaze Resets every `20–30s`**).
+6. **D6 Kinetic Restraint & Frame-0 Lock**: Hard cuts (`75–85%`) + surgical kinetic FX (`~15–25%` max — `flash`, `whip_v`/`whip_h` 1D blur snaps, `drop_kick`, `velocity_ramp`, `repeat_window` — NEVER spam!). Default `fade_in = 0.0` with bright `poster_ok: true` Frame 0 (`blackout` forbidden on Cut #0).
 
 ---
 
@@ -132,6 +132,13 @@ $PY "$COMP_SKILL/scripts/make_split_clip.py" --layout stack2 \
   --top "$WORK/clips/cam1_anchor.mp4" --swap-panel bottom \
   --swap-clips "$WORK/clips/c2.mp4" "$WORK/stills/s1.jpg" "$WORK/clips/c3.mp4" \
   --swap-step 0.45 --width 1080 --height 1440 --panel-qa "$WORK/qa_split_swap.jpg" "$WORK/clips/split_swap.mp4"
+
+# 4. Widescreen 16:9 frame-locked 608+1312 twin_zoom (Bar-3 hero swap + side flip; or triptych --triptych-widths 608,704,608)
+$PY "$COMP_SKILL/scripts/make_split_clip.py" --layout twin_zoom \
+  --source "$WORK/raw/cam1_4k60.mp4" --start 18.0 --dur 6.0 --speed 0.75 --flip-sides \
+  --ctx-cx 0.50 --ctx-cy 0.45 --hero-cx 0.50 --hero-cy 0.55 --hero-crop-h 1080 \
+  --swap-hero-at 3.0 --hero2-cy 0.38 --swap-flash \
+  --width 1920 --height 1080 --panel-qa "$WORK/qa_twin_zoom.jpg" "$WORK/clips/split_twin.mp4"
 ```
 Inspect every `--panel-qa` contact sheet via `read_file` BEFORE referencing it in `cut_list.json`.
 
@@ -154,7 +161,7 @@ All new fields are **100% opt-in** (legacy manifests run identically). Respect t
       "in_sec": 0.40, "dur_sec": 1.80, "transition": "flash", "pulse": "drop_kick",
       "repeat_window": { "dur": 0.45, "count": 2, "mode": "pingpong" }, "label": "Drop Echo Slam" },
     { "clip": "raw/cam4_live.mp4", "cam_id": "cam4", "shot_scale": "HERO-3Q",
-      "choreo_sync": true, "dur_sec": 3.61, "label": "Choreo-Synced Multi-Outfit Match Cut" }
+      "choreo_sync": true, "transition": "whip_v", "dur_sec": 3.61, "label": "Choreo-Synced Chapter Whip-V" }
   ]
 }
 ```
@@ -168,7 +175,7 @@ $PY "$COMP_SKILL/scripts/assemble_compilation.py" \
 ```
 What `assemble_compilation.py` guarantees automatically:
 - **Preflight validation**: Checks clip/still existence, `in_sec + src_consumed <= clip_duration` (with exact missing lead-in/tail ms for `align_peak_to`), choreo-sync match & bounds, bans `blackout` on Cut #0, enforces adjacent same-`cam_id` / `<=3`-cut `cluster_continue` / exact same-file guards.
-- **Zero-drift 60fps normalization & opt-in kinetic engine**: Cumulative integer frame schedule at `60000/1001` CFR, analytical cosine `velocity_ramp`, forward/zero-freeze `pingpong` `repeat_window`, sub-pixel Pillow float-box `still` zoom, whitelisted `blackout` breaths, `flash` bloom, `drop_kick` even-cropped zoom-pump, and fast YUV-native `--grade none|glossy|glossy-vignette`.
+- **Zero-drift 60fps normalization & opt-in kinetic engine**: Cumulative integer frame schedule at `60000/1001` CFR, analytical cosine `velocity_ramp`, forward/zero-freeze `pingpong` `repeat_window`, sub-pixel Pillow float-box `still` zoom, whitelisted `blackout` breaths, `flash` bloom & `whip_v`/`whip_h` 1D directional blur snaps, `drop_kick` even-cropped zoom-pump, and fast YUV-native `--grade none|glossy|glossy-vignette`.
 - **Automatic QA**: Frame-0 luma guard + `--poster-out`, paginated `--cut-qa-out` sheets (`IN +0.05s` & `MID 50%` with `y=10%` guides), and `blackdetect=d=0.015` (whitelisting intentional `blackout` cuts while hard-failing unintended black gaps under `--strict-qa`).
 
 #### C. Mandatory Final Visual QA

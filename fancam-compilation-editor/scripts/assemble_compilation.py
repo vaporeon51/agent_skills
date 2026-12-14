@@ -11,8 +11,8 @@ Features:
   cosine velocity ramps ("velocity_ramp"), micro-bounce beat-repeat echoes
   ("repeat_window": forward|pingpong), inline sub-pixel Pillow still cuts
   ("type": "still"), deliberate whitelisted blackout breaths ("type": "blackout"),
-  kinetic impact punctuation ("transition": "flash", "pulse": "drop_kick"),
-  and cohesive YUV-native filmic gloss (--grade none|glossy|glossy-vignette)
+  kinetic impact punctuation ("transition": "flash"|"whip_v"|"whip_h",
+  "pulse": "drop_kick"), and cohesive YUV-native filmic gloss (--grade none|glossy|glossy-vignette)
 - Normalizes every segment to exact uniform WxH, CFR 59.94fps (60000/1001 default),
   yuv420p, setsar=1, bt709 with cumulative exact integer frame counts (zero beat drift!)
 - Defaults fade_in=0.0 for instant Frame-0 poster lock (opt-in --fade-in for cinema
@@ -41,13 +41,29 @@ import tempfile
 sys.dont_write_bytecode = True
 
 VALID_CUT_TYPES = {"video", "still", "blackout"}
-VALID_TRANSITIONS = {None, "", "cut", "flash"}
+VALID_TRANSITIONS = {None, "", "cut", "flash", "whip_v", "whip_h"}
 VALID_PULSES = {None, "", "none", "drop_kick"}
 VALID_GRADES = ("none", "glossy", "glossy-vignette")
 
 FLASH_VF = (
     "eq=brightness='if(lt(t,0.067),0.22*pow(1-t/0.067,2),0)':"
     "gamma='if(lt(t,0.067),1+0.18*pow(1-t/0.067,2),1)':eval=frame"
+)
+# 8-frame (134ms @ 59.94fps) 1D directional motion-blur entry snaps + subtle highlight lift
+# Mutually exclusive timeline-enabled gblur stages decay smoothly to 100% crisp at t >= 0.134s.
+WHIP_V_VF = (
+    "gblur=sigma=0:sigmaV=44:steps=2:enable='lt(t,0.034)',"
+    "gblur=sigma=0:sigmaV=22:steps=2:enable='gte(t,0.034)*lt(t,0.068)',"
+    "gblur=sigma=0:sigmaV=10:steps=2:enable='gte(t,0.068)*lt(t,0.101)',"
+    "gblur=sigma=0:sigmaV=4:steps=1:enable='gte(t,0.101)*lt(t,0.134)',"
+    "eq=brightness='if(lt(t,0.134),0.10*pow(1-t/0.134,2),0)':eval=frame"
+)
+WHIP_H_VF = (
+    "gblur=sigma=44:sigmaV=0:steps=2:enable='lt(t,0.034)',"
+    "gblur=sigma=22:sigmaV=0:steps=2:enable='gte(t,0.034)*lt(t,0.068)',"
+    "gblur=sigma=10:sigmaV=0:steps=2:enable='gte(t,0.068)*lt(t,0.101)',"
+    "gblur=sigma=4:sigmaV=0:steps=1:enable='gte(t,0.101)*lt(t,0.134)',"
+    "eq=brightness='if(lt(t,0.134),0.10*pow(1-t/0.134,2),0)':eval=frame"
 )
 GRADE_FILTERS = {
     "none": None,
@@ -453,7 +469,7 @@ def validate_cuts(
 
         if c["transition"] not in VALID_TRANSITIONS:
             errors.append(
-                f"Cut #{idx} ({label}): unsupported transition='{c['transition']}' (expected cut|flash)"
+                f"Cut #{idx} ({label}): unsupported transition='{c['transition']}' (expected cut|flash|whip_v|whip_h)"
             )
         if c["pulse"] not in VALID_PULSES:
             errors.append(
@@ -869,7 +885,7 @@ def _cut_kind(c):
     blob = " ".join(
         str(c.get(k) or "") for k in ("clip_display", "cam_id", "shot_scale", "label")
     ).lower()
-    if any(tok in blob for tok in ("split", "stack2", "triptych", "side2")):
+    if any(tok in blob for tok in ("split", "stack2", "twin_zoom", "twin-zoom", "triptych", "side2")):
         return "SPLIT"
     if "focal" in str(c.get("shot_scale") or "").lower() or "focal-push" in blob:
         return "FOCAL"
@@ -1003,14 +1019,21 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
                 elif c["type"] == "still":
                     cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
                     z = c.get("zoom") or [1.0, 1.0]
+                    tr = c.get("transition")
+                    tr_s = f"[{tr.upper().replace('_', '-')}] " if tr in ("flash", "whip_v", "whip_h") else ""
                     hdr_txt = (
-                        f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | STILL | "
+                        f"#{c['index']:02d} | t={t_start:.2f}s | {cam_s} | {tr_s}STILL | "
                         f"dur={c['actual_dur_sec']:.2f}s z={z[0]:.2f}->{z[1]:.2f}"
                     )
                 else:
                     cam_s = c["cam_id"] or os.path.splitext(os.path.basename(c["clip"]))[0][:14]
                     scale_s = c["shot_scale"] or kind
                     tags = []
+                    tr = c.get("transition")
+                    if tr in ("flash", "whip_v", "whip_h"):
+                        tags.append(tr.upper().replace("_", "-"))
+                    if c.get("pulse") == "drop_kick":
+                        tags.append("KICK")
                     if c.get("velocity_ramp"):
                         tags.append("RAMP")
                     if c.get("repeat_window"):
@@ -1051,10 +1074,15 @@ def render_cut_qa_sheets(video_path, cuts, fps_float, total_dur, cut_qa_out):
 
 
 def _fx_filters_for_cut(c, width, height):
-    """Build opt-in kinetic punctuation filters (flash bloom & bass zoom-pump) starting at segment t=0."""
+    """Build opt-in kinetic punctuation filters (flash bloom, 1D whip blurs, bass zoom-pump) starting at segment t=0."""
     filters = []
-    if c.get("transition") == "flash":
+    tr = c.get("transition")
+    if tr == "flash":
         filters.append(FLASH_VF)
+    elif tr == "whip_v":
+        filters.append(WHIP_V_VF)
+    elif tr == "whip_h":
+        filters.append(WHIP_H_VF)
     if c.get("pulse") == "drop_kick":
         filters.append(
             f"scale=w='max({width},trunc(iw*(1+0.045*pow(max(0,1-t/0.18),2))/4)*4)':"

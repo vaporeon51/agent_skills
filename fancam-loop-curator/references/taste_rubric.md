@@ -32,6 +32,7 @@ Source bitrate does **not** measure optical sharpness (soft/hazy broadcast or ha
 
 - **Prefer DSLR/mirrorless close-up fansite 4K60** (`PASS`) over hazy broadcast cams.
 - **Wide-Probe → Hard-Gate**: Pre-filter candidates via `--flat-playlist` first, then probe **15–20 candidate URLs** sequentially (`--workers 1 --stagger 3.5`, default 2 frames `45,105`, ~4 min, daily anonymous-safe), and download only surviving `PASS` (and selectively `WARN` for wide `HERO-3Q`) sources.
+- **Reject Distant Multi-Member Wide Cams on Sight**: Even when a full-group stadium/arena wide cam scores high overall `FSNR` (from sharp LED walls or rhinestone speculars), if individual performers occupy `< 40–45%` of frame height their faces and skin are soft distant specks — reject on `triage_sheet.jpg` and never mix distant group cams with close-up solo DSLR fancams or deep-zoom into them.
 
 ---
 

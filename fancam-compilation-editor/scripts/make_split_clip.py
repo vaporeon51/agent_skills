@@ -7,17 +7,22 @@ uniform WxH @ 60000/1001fps yuv420p bt709 setsar=1 silent H.264 MP4 ready to dro
 straight into assemble_compilation.py's cut_list.json.
 
 Supported canvas-native layouts:
-  - stack2   (portrait W <= H): borderless horizontal 2-stack (1-stream zoom, 2-stream,
-                                hybrid still+video, staggered reveal, or anchored panel-swap drum fill)
-  - triptych (widescreen W > H): 3 equal columns (1-stream zoom flanks, 2-stream hflip bookend,
-                                 independent --left/--right panels, or 3-beat staggered cascade)
-  - side2    (widescreen W > H): 1/3 accent (1 or comma-separated clips/stills) + 2/3 uncut anchor
+  - stack2    (portrait W <= H): borderless horizontal 2-stack (1-stream zoom, 2-stream,
+                                 hybrid still+video, staggered reveal, or anchored panel-swap drum fill)
+  - twin_zoom (widescreen W > H): frame-locked 608+1312 (native 9:16 context + 1.215:1 tight hero zoom)
+                                  from one 4K60 source (or 2 clips), with --flip-sides, mid-phrase
+                                  --swap-hero-at single-panel swap, --speed, and --stagger-beats
+  - triptych  (widescreen W > H): 3 columns (equal 640|640|640 or custom --triptych-widths 608,704,608;
+                                  1-stream zoom flanks, 2-stream hflip bookend, independent --left/--right,
+                                  or 3-beat staggered cascade)
+  - side2     (widescreen W > H): 1/3 accent (1 or comma-separated clips/stills) + 2/3 uncut anchor
 
 Examples:
   make_split_clip.py --layout stack2 --top face.mp4 --bottom-zoom 1.6 out_stack.mp4
   make_split_clip.py --layout stack2 --top portrait.jpg --bottom body.mp4 --stagger-beats 0.5 out_hybrid.mp4
   make_split_clip.py --layout stack2 --top anchor.mp4 --swap-panel bottom --swap-clips c1.mp4 c2.jpg c3.mp4 c4.jpg --swap-step 0.5 --swap-flash out_swap.mp4
-  make_split_clip.py --layout triptych --center hero.mp4 --flank-zoom 1.7 --stagger-beats 0.5,1.0 out_tri.mp4
+  make_split_clip.py --layout twin_zoom --source cam4k.mp4 --start 12.4 --dur 6.0 --ctx-cx 0.50 --ctx-cy 0.45 --hero-cx 0.50 --hero-cy 0.52 --hero-crop-h 1080 --swap-hero-at 3.0 --hero2-cy 0.38 --swap-flash out_twin.mp4
+  make_split_clip.py --layout triptych --center hero.mp4 --flank-zoom 1.7 --triptych-widths 608,704,608 --stagger-beats 0.5,1.0 out_tri.mp4
   make_split_clip.py --layout side2 --anchor hero.mp4 --accent a1.mp4,a2.mp4 --accent-side left out_side.mp4
 """
 import sys
@@ -210,6 +215,73 @@ def render_still_panel_mp4(img_path, out_mp4, pw, ph, n_frames, fps_str, cx=0.5,
     return out_mp4
 
 
+def parse_triptych_widths(raw, total_w):
+    if raw is None or str(raw).strip() == "":
+        flank_w = even(total_w / 3.0)
+        return flank_w, total_w - 2 * flank_w, flank_w
+    parts = [p.strip() for p in str(raw).split(",") if p.strip()]
+    if len(parts) != 3:
+        sys.exit(f"Error: --triptych-widths must have 3 comma-separated even ints (e.g. '608,704,608'; got '{raw}').")
+    try:
+        lw, cw, rw = [int(p) for p in parts]
+    except ValueError:
+        sys.exit(f"Error: --triptych-widths must contain integers (got '{raw}').")
+    if lw <= 0 or cw <= 0 or rw <= 0 or (lw % 2) or (cw % 2) or (rw % 2):
+        sys.exit(f"Error: --triptych-widths values must be positive even integers (got {lw},{cw},{rw}).")
+    if lw + cw + rw != total_w:
+        sys.exit(
+            f"Error: --triptych-widths {lw}+{cw}+{rw}={lw + cw + rw} must equal output width {total_w}."
+        )
+    return lw, cw, rw
+
+
+def native_crop_box(src_w, src_h, pw, ph, cx=0.5, cy=0.45, crop_h=0.0):
+    """
+    Compute an exact aspect-matched native-pixel crop box (cw, ch, x0, y0) inside (src_w, src_h)
+    for target panel (pw, ph).
+      - crop_h <= 0: maximum fit height (full source height when aspect permits)
+      - 0 < crop_h <= 1.0: normalized fraction of src_h
+      - crop_h > 1.0: exact pixel crop height clamped cleanly inside 0..src_w/src_h
+    """
+    ar = pw / float(ph)
+    max_ch = min(float(src_h), float(src_w) / ar)
+    if crop_h is None or float(crop_h) <= 0.0:
+        desired_ch = max_ch
+    elif float(crop_h) <= 1.0:
+        desired_ch = float(src_h) * float(crop_h)
+    else:
+        desired_ch = float(crop_h)
+
+    ch = even(min(desired_ch, max_ch))
+    ch = max(2, min(src_h - (src_h % 2), ch))
+    cw = even(ch * ar)
+    if cw > src_w:
+        cw = max(2, src_w - (src_w % 2))
+        ch = max(2, min(src_h - (src_h % 2), even(cw / ar)))
+
+    cx_clamped = min(1.0, max(0.0, float(cx)))
+    cy_clamped = min(1.0, max(0.0, float(cy)))
+    x0 = int(round(max(0.0, min(float(src_w - cw), src_w * cx_clamped - cw * 0.5))))
+    y0 = int(round(max(0.0, min(float(src_h - ch), src_h * cy_clamped - ch * 0.5))))
+    x0 = min(src_w - cw, x0 & ~1)
+    y0 = min(src_h - ch, y0 & ~1)
+    return cw, ch, max(0, x0), max(0, y0)
+
+
+def native_crop_panel_vf(src_w, src_h, pw, ph, cx=0.5, cy=0.45, crop_h=0.0):
+    """Build native-pixel crop + Lanczos scale filter chain for an already time-normalized stream."""
+    cw, ch, x0, y0 = native_crop_box(src_w, src_h, pw, ph, cx=cx, cy=cy, crop_h=crop_h)
+    parts = [f"crop={cw}:{ch}:{x0}:{y0}"]
+    if cw != pw or ch != ph:
+        parts.append(f"scale={pw}:{ph}:flags=lanczos")
+    parts.extend([
+        "setsar=1",
+        "format=yuv420p",
+        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709",
+    ])
+    return ",".join(parts), (cw, ch, x0, y0)
+
+
 def panel_vf(pw, ph, fps_str, zoom=1.0, cx=0.5, cy=0.5, pad_tail=True):
     """Build exact borderless fill-crop filter chain for a (pw, ph) panel.
     cx, cy are true normalized crop-center coordinates (0..1 of scaled panel source),
@@ -284,6 +356,9 @@ def render_panel_qa(
     top_cy=None,
     bottom_cy=None,
     stagger_vals=None,
+    v_seams=None,
+    swap_at=None,
+    extra_banner="",
 ):
     """Extract 6 evenly spaced frames across the rendered split clip into a crisp 3x2 QA sheet."""
     try:
@@ -292,9 +367,24 @@ def render_panel_qa(
         sys.stderr.write("Warning: Pillow not installed; skipping --panel-qa contact sheet.\n")
         return
 
-    fracs = [0.00, 0.20, 0.40, 0.60, 0.80, 0.96]
     dur = max(0.05, float(duration))
-    ts_list = [max(0.0, min(max(0.0, dur - 0.04), dur * f)) for f in fracs]
+    if swap_at is not None and 0.08 < float(swap_at) < dur - 0.08:
+        sw = float(swap_at)
+        t_pre_end = max(0.0, sw - 0.08)
+        t_post_start = min(max(0.0, dur - 0.04), sw + 0.08)
+        t_end = max(0.0, dur - 0.04)
+        ts_list = [
+            0.0,
+            t_pre_end * 0.50,
+            t_pre_end,
+            t_post_start,
+            t_post_start + (t_end - t_post_start) * 0.50,
+            t_end,
+        ]
+        fracs = [min(1.0, max(0.0, t / dur)) for t in ts_list]
+    else:
+        fracs = [0.00, 0.20, 0.40, 0.60, 0.80, 0.96]
+        ts_list = [max(0.0, min(max(0.0, dur - 0.04), dur * f)) for f in fracs]
 
     tmp = tempfile.mkdtemp(prefix="split_qa_")
     try:
@@ -336,6 +426,8 @@ def render_panel_qa(
         cy_note = ""
         if layout == "stack2":
             cy_note = f"  |  top_cy={top_cy:.2f}  bottom_cy={bottom_cy:.2f}"
+        elif extra_banner:
+            cy_note = f"  |  {extra_banner}"
         banner_txt = (
             f"SPLIT PANEL QA  |  {os.path.basename(video_path)}  |  {layout_desc}{cy_note}  |  "
             f"dur={dur:.2f}s @{fps_float:.2f}fps"
@@ -364,8 +456,24 @@ def render_panel_qa(
                     while cur < x + tile_w:
                         draw.line([(cur, hy), (min(x + tile_w, cur + 7), hy)], fill=(255, 115, 95), width=1)
                         cur += 13
+            elif v_seams and not is_full_pre_stagger:
+                for sr in v_seams:
+                    seam_x = x + int(round(tile_w * sr))
+                    draw.line([(seam_x, y), (seam_x, y + tile_h)], fill=(0, 225, 255), width=1)
+                hy = y + int(round(tile_h * 0.10))
+                cur = x
+                while cur < x + tile_w:
+                    draw.line([(cur, hy), (min(x + tile_w, cur + 7), hy)], fill=(255, 115, 95), width=1)
+                    cur += 13
 
-            stage_tag = " [FULL]" if is_full_pre_stagger else (" [SPLIT]" if first_stagger is not None else "")
+            stage_tags = []
+            if is_full_pre_stagger:
+                stage_tags.append("FULL")
+            elif first_stagger is not None:
+                stage_tags.append("SPLIT")
+            if swap_at is not None and not is_full_pre_stagger:
+                stage_tags.append("HERO2" if ts >= float(swap_at) - 0.01 else "HERO1")
+            stage_tag = (" [" + "+".join(stage_tags) + "]") if stage_tags else ""
             lbl = f"F{idx + 1:02d} ({int(round(frac * 100))}%) {ts:.2f}s{stage_tag}"
             lb = draw.textbbox((0, 0), lbl, font=font_lbl)
             draw.rectangle([x + 4, y + 4, x + 12 + (lb[2] - lb[0]), y + 10 + (lb[3] - lb[1])], fill=(0, 0, 0))
@@ -420,19 +528,19 @@ def compute_slice_frames(total_frames, step_sec, fps_float):
 
 def main():
     ap = argparse.ArgumentParser(
-        description="Pre-render a canvas-native borderless multi-panel split clip (stack2, triptych, side2) with still-panel, staggered reveal, and anchored panel-swap support."
+        description="Pre-render a canvas-native borderless multi-panel split clip (stack2, twin_zoom, triptych, side2) with still-panel, staggered reveal, mid-phrase swap, and anchored panel-swap support."
     )
-    ap.add_argument("--layout", required=True, choices=["stack2", "triptych", "side2"], help="Canvas-native split layout")
+    ap.add_argument("--layout", required=True, choices=["stack2", "twin_zoom", "triptych", "side2"], help="Canvas-native split layout")
     ap.add_argument("output", help="Output uniform .mp4 path")
-    ap.add_argument("--width", type=int, default=None, help="Output width (default: 1080 stack2, 1920 triptych/side2)")
-    ap.add_argument("--height", type=int, default=None, help="Output height (default: 1440 stack2, 1080 triptych/side2)")
+    ap.add_argument("--width", type=int, default=None, help="Output width (default: 1080 stack2, 1920 twin_zoom/triptych/side2)")
+    ap.add_argument("--height", type=int, default=None, help="Output height (default: 1440 stack2, 1080 twin_zoom/triptych/side2)")
     ap.add_argument("--fps", default="60000/1001", help="Target exact CFR (default: 60000/1001)")
-    ap.add_argument("--duration", type=float, default=None, help="Output duration in seconds (default: primary clip duration)")
+    ap.add_argument("--duration", "--dur", dest="duration", type=float, default=None, help="Output duration in seconds (default: primary clip duration)")
     ap.add_argument("--crf", type=int, default=18, help="x264 CRF (default: 18)")
     ap.add_argument("--maxrate", default="14M", help="x264 maxrate (default: 14M)")
     ap.add_argument("--bufsize", default="28M", help="x264 bufsize (default: 28M)")
 
-    # Shared new capabilities
+    # Shared capabilities
     ap.add_argument(
         "--still-zoom",
         default="1.00:1.04",
@@ -441,7 +549,7 @@ def main():
     ap.add_argument(
         "--stagger-beats",
         default=None,
-        help="Progressive split reveal timestamp(s) in sec (stack2/side2: '0.5'; triptych: '0.5,1.0'); plays full-frame before reveal (zero black frames!)",
+        help="Progressive split reveal timestamp(s) in sec (stack2/side2/twin_zoom: '0.5'; triptych: '0.5,1.0'); plays full-frame before reveal (zero black frames!)",
     )
 
     # stack2 options (portrait W <= H)
@@ -491,7 +599,7 @@ def main():
     ap.add_argument(
         "--swap-flash",
         action="store_true",
-        help="[stack2] Add subtle 3-frame airy entry bloom on each panel swap",
+        help="[stack2/twin_zoom] Add subtle 3-frame airy entry bloom on panel/hero swap",
     )
     ap.add_argument(
         "--panel-qa",
@@ -499,11 +607,28 @@ def main():
         help="Optional path (.jpg) to render a 6-frame 3x2 Panel QA sheet verifying unclipped heads & clean framing in every panel",
     )
 
+    # twin_zoom options (widescreen W > H: native 9:16 608px context + 1312px hero zoom)
+    ap.add_argument("--source", default=None, help="[twin_zoom] Primary 4K60 source video (frame-locked context + hero zoom; fallback: --left/--right or --top/--bottom)")
+    ap.add_argument("--start", type=float, default=0.0, help="[twin_zoom] Start offset in seconds (default: 0.0)")
+    ap.add_argument("--speed", type=float, default=1.0, help="[twin_zoom] Playback speed multiplier e.g. 1.0, 0.75, 0.50 (default: 1.0)")
+    ap.add_argument("--flip-sides", action="store_true", help="[twin_zoom] Swap from Context-L (608) + Hero-R (1312) to Hero-L (1312) + Context-R (608)")
+    ap.add_argument("--ctx-cx", type=float, default=0.50, help="[twin_zoom] Context (9:16) normalized crop center X 0..1 (default: 0.50)")
+    ap.add_argument("--ctx-cy", type=float, default=0.45, help="[twin_zoom] Context (9:16) normalized crop center Y 0..1 (default: 0.45)")
+    ap.add_argument("--ctx-crop-h", type=float, default=0.0, help="[twin_zoom] Context crop height in px (0 = full source height ih; 0..1 = fraction of ih; default: 0)")
+    ap.add_argument("--hero-cx", type=float, default=0.50, help="[twin_zoom] Hero zoom (1312x1080) normalized crop center X 0..1 (default: 0.50)")
+    ap.add_argument("--hero-cy", type=float, default=0.45, help="[twin_zoom] Hero zoom (1312x1080) normalized crop center Y 0..1 (default: 0.45)")
+    ap.add_argument("--hero-crop-h", type=float, default=1080.0, help="[twin_zoom] Hero zoom crop height in px (default: 1080; clamped cleanly inside source bounds)")
+    ap.add_argument("--swap-hero-at", type=float, default=None, help="[twin_zoom] Optional mid-phrase timestamp (s) to swap ONLY the hero zoom panel while holding context unbroken")
+    ap.add_argument("--hero2-cx", type=float, default=None, help="[twin_zoom] Second hero zoom normalized crop center X (defaults to --hero-cx)")
+    ap.add_argument("--hero2-cy", type=float, default=None, help="[twin_zoom] Second hero zoom normalized crop center Y (defaults to --hero-cy)")
+    ap.add_argument("--hero2-crop-h", type=float, default=None, help="[twin_zoom] Second hero zoom crop height in px (defaults to --hero-crop-h)")
+    ap.add_argument("--strict-res", action="store_true", help="[twin_zoom] Fail if hero zoom upscales >1.15x (blocks blurry deep zooms into distant wide cams)")
+
     # triptych options (widescreen W > H)
     ap.add_argument("--center", default=None, help="[triptych] Center column clip or still image")
     ap.add_argument("--flank", default=None, help="[triptych] Optional second clip/still for mirrored left/right flanks")
-    ap.add_argument("--left", default=None, help="[triptych] Optional independent left column clip or still image")
-    ap.add_argument("--right", default=None, help="[triptych] Optional independent right column clip or still image")
+    ap.add_argument("--left", default=None, help="[triptych/twin_zoom] Independent left column clip/still (or twin_zoom context fallback)")
+    ap.add_argument("--right", default=None, help="[triptych/twin_zoom] Independent right column clip/still (or twin_zoom hero fallback)")
     ap.add_argument("--center-in", type=float, default=0.0, help="[triptych] Start offset for --center (s)")
     ap.add_argument("--flank-in", type=float, default=0.0, help="[triptych] Start offset for --flank (s)")
     ap.add_argument("--left-in", type=float, default=0.0, help="[triptych] Start offset for --left (s)")
@@ -511,6 +636,7 @@ def main():
     ap.add_argument("--flank-zoom", type=float, default=None, help="[triptych] Flank zoom (default: 1.7 for 1-stream, 1.0 for 2-stream)")
     ap.add_argument("--center-cy", type=float, default=0.45, help="[triptych] Center vertical crop bias 0..1 (default: 0.45)")
     ap.add_argument("--flank-cy", type=float, default=0.55, help="[triptych] Flank vertical crop bias 0..1 (default: 0.55)")
+    ap.add_argument("--triptych-widths", default=None, help="[triptych] Optional L,C,R even column widths summing to --width (e.g. '608,704,608' for native 9:16 flanks; default: equal 640,640,640)")
 
     # side2 options (widescreen W > H)
     ap.add_argument("--anchor", default=None, help="[side2] Continuous uncut 2/3 anchor clip or still image")
@@ -532,9 +658,9 @@ def main():
     if args.layout == "stack2" and W > H:
         sys.exit(
             f"Error: layout 'stack2' requires a portrait/square canvas (W <= H, got {W}x{H}); "
-            f"use 'triptych' or 'side2' for widescreen."
+            f"use 'twin_zoom', 'triptych', or 'side2' for widescreen."
         )
-    if args.layout in ("triptych", "side2") and W <= H:
+    if args.layout in ("twin_zoom", "triptych", "side2") and W <= H:
         sys.exit(
             f"Error: layout '{args.layout}' requires a widescreen canvas (W > H, got {W}x{H}); "
             f"never cram side-by-side slits into portrait — use 'stack2' instead."
@@ -550,6 +676,9 @@ def main():
     fg = []
     tmp_dir = tempfile.mkdtemp(prefix="split_still_")
     tmp_counter = [0]
+    qa_v_seams = None
+    qa_swap_at = None
+    qa_extra_banner = ""
 
     def make_still_input(img_path, pw, ph, n_f, cy, zoom_mult=1.0):
         tmp_counter[0] += 1
@@ -754,6 +883,229 @@ def main():
                 st_tag = f", stagger@{stagger_vals[0]:.2f}s" if stagger_vals else ""
                 layout_desc = f"stack2 ({W}x{top_h} top + {W}x{bot_h} bottom, 0px border{hybrid_tag}{st_tag})"
 
+        elif args.layout == "twin_zoom":
+            if args.speed <= 0:
+                sys.exit(f"Error: --speed must be > 0 (got {args.speed}).")
+
+            # Resolve single 4K60 source (primary) OR two pre-cropped fallback clips (--left/--right or --top/--bottom)
+            ctx_path = None
+            hero_path = None
+            ctx_in = args.start
+            hero_in = args.start
+            single_source = False
+
+            if args.source:
+                single_source = True
+                ctx_path = args.source
+                hero_path = args.source
+            elif args.left and args.right:
+                ctx_path = args.left
+                hero_path = args.right
+                ctx_in = args.left_in if args.left_in > 0 else args.start
+                hero_in = args.right_in if args.right_in > 0 else args.start
+            elif args.top and args.bottom:
+                ctx_path = args.top
+                hero_path = args.bottom
+                ctx_in = args.top_in if args.top_in > 0 else args.start
+                hero_in = args.bottom_in if args.bottom_in > 0 else args.start
+            elif args.left and args.top:
+                ctx_path = args.left
+                hero_path = args.top
+                ctx_in = args.left_in if args.left_in > 0 else args.start
+                hero_in = args.top_in if args.top_in > 0 else args.start
+            elif args.left or args.top:
+                single_source = True
+                ctx_path = args.left or args.top
+                hero_path = ctx_path
+                ctx_in = (args.left_in if args.left and args.left_in > 0 else (args.top_in if args.top and args.top_in > 0 else args.start))
+                hero_in = ctx_in
+            else:
+                sys.exit(
+                    "Error: --layout twin_zoom requires --source <4k60_video.mp4> "
+                    "(or two pre-cropped clips via --left/--right or --top/--bottom)."
+                )
+
+            ctx_info = probe_media(ctx_path)
+            hero_info = ctx_info if single_source else probe_media(hero_path)
+
+            if args.duration is not None:
+                target_dur = args.duration
+            elif not ctx_info["is_still"]:
+                target_dur = max(0.1, (ctx_info["duration"] - ctx_in) / args.speed)
+            elif not hero_info["is_still"]:
+                target_dur = max(0.1, (hero_info["duration"] - hero_in) / args.speed)
+            else:
+                target_dur = 2.0
+            if target_dur <= 0:
+                sys.exit("Error: computed duration must be > 0.")
+
+            swap_at = args.swap_hero_at
+            if swap_at is not None:
+                if swap_at <= 0.0 or swap_at >= target_dur:
+                    sys.exit(
+                        f"Error: --swap-hero-at ({swap_at:.3f}s) must be strictly inside (0, {target_dur:.3f}s)."
+                    )
+                if stagger_vals and swap_at <= stagger_vals[0]:
+                    sys.exit(
+                        f"Error: --swap-hero-at ({swap_at:.3f}s) must be greater than --stagger-beats ({stagger_vals[0]:.3f}s)."
+                    )
+
+            n_frames = max(1, int(round(target_dur * fps_float)))
+            ctx_w = max(2, min(even(W * 0.45), even(H * 9.0 / 16.0)))
+            hero_w = W - ctx_w
+
+            h2_cx = args.hero2_cx if args.hero2_cx is not None else args.hero_cx
+            h2_cy = args.hero2_cy if args.hero2_cy is not None else args.hero_cy
+            h2_ch = args.hero2_crop_h if args.hero2_crop_h is not None else args.hero_crop_h
+
+            speed_expr = (
+                f"setpts=(PTS-STARTPTS)/{args.speed:.6f}"
+                if abs(args.speed - 1.0) > 1e-6
+                else "setpts=PTS-STARTPTS"
+            )
+            src_needed = target_dur * args.speed
+
+            ctx_vf, ctx_box = native_crop_panel_vf(
+                ctx_info["width"], ctx_info["height"], ctx_w, H,
+                cx=args.ctx_cx, cy=args.ctx_cy, crop_h=args.ctx_crop_h,
+            )
+            hero1_vf, hero1_box = native_crop_panel_vf(
+                hero_info["width"], hero_info["height"], hero_w, H,
+                cx=args.hero_cx, cy=args.hero_cy, crop_h=args.hero_crop_h,
+            )
+            hero2_vf, hero2_box = (
+                native_crop_panel_vf(
+                    hero_info["width"], hero_info["height"], hero_w, H,
+                    cx=h2_cx, cy=h2_cy, crop_h=h2_ch,
+                )
+                if swap_at is not None
+                else (None, None)
+            )
+            for tag_lbl, box_t in (("hero1", hero1_box), ("hero2", hero2_box)):
+                if box_t is not None:
+                    up_ratio = H / float(max(1, box_t[1]))
+                    if up_ratio > 1.15:
+                        msg = (
+                            f"[twin_zoom] {tag_lbl} native crop {box_t[0]}x{box_t[1]} -> {hero_w}x{H} "
+                            f"upscales {up_ratio:.2f}x (>1.15x soft blur risk; use closer source or larger --hero-crop-h >= {int(math.ceil(H/1.15))})."
+                        )
+                        if args.strict_res:
+                            sys.exit(f"Error: {msg}")
+                        sys.stderr.write(f"WARNING: {msg}\n")
+
+            if single_source:
+                if ctx_info["is_still"]:
+                    i_ctx = make_still_input(ctx_path, ctx_w, H, n_frames, args.ctx_cy)
+                    fg.append(f"[{i_ctx}:v]{pre_rendered_panel_vf(fps_str)}[ctx]")
+                    i_h1 = make_still_input(ctx_path, hero_w, H, n_frames, args.hero_cy)
+                    fg.append(f"[{i_h1}:v]{pre_rendered_panel_vf(fps_str)}[hero1]")
+                    if swap_at is not None:
+                        i_h2 = make_still_input(ctx_path, hero_w, H, n_frames, h2_cy)
+                        fg.append(f"[{i_h2}:v]{pre_rendered_panel_vf(fps_str)}[hero2_raw]")
+                    if stagger_vals:
+                        i_base = make_still_input(ctx_path, W, H, n_frames, args.ctx_cy)
+                        fg.append(f"[{i_base}:v]{pre_rendered_panel_vf(fps_str)}[base]")
+                else:
+                    loop_src = (ctx_in == 0.0) and (ctx_info["duration"] < src_needed - 0.15)
+                    i_src = add_input(cmd_inputs, ctx_path, in_sec=ctx_in, loop=loop_src)
+                    norm_src = f"[{i_src}:v]{speed_expr},tpad=stop_mode=clone:stop_duration=0.25,fps={fps_str}:round=near"
+                    branches = ["s_ctx", "s_hero1"]
+                    if swap_at is not None:
+                        branches.append("s_hero2")
+                    if stagger_vals:
+                        branches.append("s_full")
+                    fg.append(f"{norm_src},split={len(branches)}" + "".join(f"[{b}]" for b in branches))
+                    fg.append(f"[s_ctx]{ctx_vf}[ctx]")
+                    fg.append(f"[s_hero1]{hero1_vf}[hero1]")
+                    if swap_at is not None:
+                        fg.append(f"[s_hero2]{hero2_vf}[hero2_raw]")
+                    if stagger_vals:
+                        full_vf, _ = native_crop_panel_vf(
+                            ctx_info["width"], ctx_info["height"], W, H,
+                            cx=args.ctx_cx, cy=args.ctx_cy, crop_h=0.0,
+                        )
+                        fg.append(f"[s_full]{full_vf}[base]")
+            else:
+                # Two-clip fallback mode
+                if ctx_info["is_still"]:
+                    i_ctx = make_still_input(ctx_path, ctx_w, H, n_frames, args.ctx_cy)
+                    fg.append(f"[{i_ctx}:v]{pre_rendered_panel_vf(fps_str)}[ctx]")
+                    if stagger_vals:
+                        i_base = make_still_input(ctx_path, W, H, n_frames, args.ctx_cy)
+                        fg.append(f"[{i_base}:v]{pre_rendered_panel_vf(fps_str)}[base]")
+                else:
+                    loop_c = (ctx_in == 0.0) and (ctx_info["duration"] < src_needed - 0.15)
+                    i_ctx = add_input(cmd_inputs, ctx_path, in_sec=ctx_in, loop=loop_c)
+                    norm_c = f"[{i_ctx}:v]{speed_expr},tpad=stop_mode=clone:stop_duration=0.25,fps={fps_str}:round=near"
+                    if stagger_vals:
+                        full_vf, _ = native_crop_panel_vf(
+                            ctx_info["width"], ctx_info["height"], W, H,
+                            cx=args.ctx_cx, cy=args.ctx_cy, crop_h=0.0,
+                        )
+                        fg.append(f"{norm_c},split=2[s_full][s_ctx]")
+                        fg.append(f"[s_full]{full_vf}[base]")
+                        fg.append(f"[s_ctx]{ctx_vf}[ctx]")
+                    else:
+                        fg.append(f"{norm_c},{ctx_vf}[ctx]")
+
+                if hero_info["is_still"]:
+                    i_h1 = make_still_input(hero_path, hero_w, H, n_frames, args.hero_cy)
+                    fg.append(f"[{i_h1}:v]{pre_rendered_panel_vf(fps_str)}[hero1]")
+                    if swap_at is not None:
+                        i_h2 = make_still_input(hero_path, hero_w, H, n_frames, h2_cy)
+                        fg.append(f"[{i_h2}:v]{pre_rendered_panel_vf(fps_str)}[hero2_raw]")
+                else:
+                    loop_h = (hero_in == 0.0) and (hero_info["duration"] < src_needed - 0.15)
+                    i_hero = add_input(cmd_inputs, hero_path, in_sec=hero_in, loop=loop_h)
+                    norm_h = f"[{i_hero}:v]{speed_expr},tpad=stop_mode=clone:stop_duration=0.25,fps={fps_str}:round=near"
+                    if swap_at is not None:
+                        fg.append(f"{norm_h},split=2[s_hero1][s_hero2]")
+                        fg.append(f"[s_hero1]{hero1_vf}[hero1]")
+                        fg.append(f"[s_hero2]{hero2_vf}[hero2_raw]")
+                    else:
+                        fg.append(f"{norm_h},{hero1_vf}[hero1]")
+
+            if swap_at is not None:
+                if args.swap_flash:
+                    fg.append(f"[hero2_raw]{entry_bloom_expr(swap_at, decay_sec=0.050, peak=0.22)}[hero2]")
+                else:
+                    fg.append("[hero2_raw]null[hero2]")
+                fg.append(f"[hero1][hero2]overlay=0:0:enable='gte(t,{swap_at:.4f})'[hero_raw]")
+                hero_lbl = "hero_raw"
+            else:
+                hero_lbl = "hero1"
+
+            if stagger_vals:
+                s_t = stagger_vals[0]
+                fg.append(f"[{hero_lbl}]{entry_bloom_expr(s_t)}[hero_st]")
+                pair = "[hero_st][ctx]" if args.flip_sides else "[ctx][hero_st]"
+                fg.append(f"{pair}hstack=inputs=2[twin]")
+                fg.append(
+                    f"[base][twin]overlay=0:0:enable='gte(t,{s_t:.4f})',"
+                    f"setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[outv]"
+                )
+            else:
+                pair = f"[{hero_lbl}][ctx]" if args.flip_sides else f"[ctx][{hero_lbl}]"
+                fg.append(
+                    f"{pair}hstack=inputs=2,setsar=1,format=yuv420p,"
+                    f"setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[outv]"
+                )
+
+            side_str = f"Hero-L {hero_w} + Ctx-R {ctx_w}" if args.flip_sides else f"Ctx-L {ctx_w} + Hero-R {hero_w}"
+            spd_tag = f", {args.speed:.2f}x" if abs(args.speed - 1.0) > 1e-6 else ""
+            sw_tag = f", swap@{swap_at:.2f}s{'+flash' if args.swap_flash else ''}" if swap_at is not None else ""
+            st_tag = f", stagger@{stagger_vals[0]:.2f}s" if stagger_vals else ""
+            layout_desc = f"twin_zoom ({side_str}x{H}{spd_tag}{sw_tag}{st_tag})"
+
+            qa_v_seams = [(hero_w if args.flip_sides else ctx_w) / float(W)]
+            qa_swap_at = swap_at
+            qa_extra_banner = (
+                f"ctx=({args.ctx_cx:.2f},{args.ctx_cy:.2f}) "
+                f"h1=({args.hero_cx:.2f},{args.hero_cy:.2f},{hero1_box[1]}p)"
+            )
+            if swap_at is not None and hero2_box is not None:
+                qa_extra_banner += f"->h2=({h2_cx:.2f},{h2_cy:.2f},{hero2_box[1]}p)"
+
         elif args.layout == "triptych":
             if not args.center:
                 sys.exit("Error: --layout triptych requires --center <clip_or_still>.")
@@ -776,8 +1128,7 @@ def main():
                 sys.exit("Error: computed duration must be > 0.")
             n_frames = max(1, int(round(target_dur * fps_float)))
 
-            flank_w = even(W / 3.0)
-            center_w = W - 2 * flank_w
+            left_w, center_w, right_w = parse_triptych_widths(args.triptych_widths, W)
 
             has_lr = bool(args.left or args.right)
             if has_lr and not (args.left and args.right):
@@ -804,21 +1155,21 @@ def main():
 
                 # Left flank
                 if left_info["is_still"]:
-                    i_l = make_still_input(args.left, flank_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                    i_l = make_still_input(args.left, left_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
                     fg.append(f"[{i_l}:v]{pre_rendered_panel_vf(fps_str)}[fl_l_raw]")
                 else:
                     loop_l = (args.left_in == 0.0) and (left_info["duration"] < target_dur - 0.2)
                     i_l = add_input(cmd_inputs, args.left, in_sec=args.left_in, loop=loop_l)
-                    fg.append(f"[{i_l}:v]{panel_vf(flank_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_l_raw]")
+                    fg.append(f"[{i_l}:v]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_l_raw]")
 
                 # Right flank
                 if right_info["is_still"]:
-                    i_r = make_still_input(args.right, flank_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                    i_r = make_still_input(args.right, right_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
                     fg.append(f"[{i_r}:v]{pre_rendered_panel_vf(fps_str)}[fl_r_raw]")
                 else:
                     loop_r = (args.right_in == 0.0) and (right_info["duration"] < target_dur - 0.2)
                     i_r = add_input(cmd_inputs, args.right, in_sec=args.right_in, loop=loop_r)
-                    fg.append(f"[{i_r}:v]{panel_vf(flank_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_r_raw]")
+                    fg.append(f"[{i_r}:v]{panel_vf(right_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_r_raw]")
 
             elif args.flank:
                 fzoom = args.flank_zoom if args.flank_zoom is not None else 1.0
@@ -839,36 +1190,63 @@ def main():
                         fg.append(f"[{i_ctr}:v]{panel_vf(center_w, H, fps_str, 1.0, 0.5, args.center_cy)}[mid]")
 
                 if flank_info["is_still"]:
-                    i_flk = make_still_input(args.flank, flank_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
-                    fg.append(f"[{i_flk}:v]{pre_rendered_panel_vf(fps_str)},split=2[fl_l_raw][fl_r_src]")
+                    if left_w == right_w:
+                        i_flk = make_still_input(args.flank, left_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        fg.append(f"[{i_flk}:v]{pre_rendered_panel_vf(fps_str)},split=2[fl_l_raw][fl_r_src]")
+                    else:
+                        i_fl = make_still_input(args.flank, left_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        i_fr = make_still_input(args.flank, right_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        fg.append(f"[{i_fl}:v]{pre_rendered_panel_vf(fps_str)}[fl_l_raw]")
+                        fg.append(f"[{i_fr}:v]{pre_rendered_panel_vf(fps_str)}[fl_r_src]")
                 else:
                     loop_flk = (args.flank_in == 0.0) and (flank_info["duration"] < target_dur - 0.2)
                     i_flk = add_input(cmd_inputs, args.flank, in_sec=args.flank_in, loop=loop_flk)
-                    fg.append(f"[{i_flk}:v]{panel_vf(flank_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
+                    if left_w == right_w:
+                        fg.append(f"[{i_flk}:v]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
+                    else:
+                        fg.append(f"[{i_flk}:v]split=2[s_fl][s_fr]")
+                        fg.append(f"[s_fl]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_l_raw]")
+                        fg.append(f"[s_fr]{panel_vf(right_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_r_src]")
                 fg.append("[fl_r_src]hflip[fl_r_raw]")
 
             else:
                 fzoom = args.flank_zoom if args.flank_zoom is not None else 1.7
                 if center_info["is_still"]:
                     i_ctr = make_still_input(args.center, center_w, H, n_frames, args.center_cy)
-                    i_flk = make_still_input(args.center, flank_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
                     fg.append(f"[{i_ctr}:v]{pre_rendered_panel_vf(fps_str)}[mid]")
-                    fg.append(f"[{i_flk}:v]{pre_rendered_panel_vf(fps_str)},split=2[fl_l_raw][fl_r_src]")
+                    if left_w == right_w:
+                        i_flk = make_still_input(args.center, left_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        fg.append(f"[{i_flk}:v]{pre_rendered_panel_vf(fps_str)},split=2[fl_l_raw][fl_r_src]")
+                    else:
+                        i_fl = make_still_input(args.center, left_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        i_fr = make_still_input(args.center, right_w, H, n_frames, args.flank_cy, zoom_mult=fzoom)
+                        fg.append(f"[{i_fl}:v]{pre_rendered_panel_vf(fps_str)}[fl_l_raw]")
+                        fg.append(f"[{i_fr}:v]{pre_rendered_panel_vf(fps_str)}[fl_r_src]")
                     if stagger_vals:
                         i_base = make_still_input(args.center, W, H, n_frames, args.center_cy)
                         fg.append(f"[{i_base}:v]{pre_rendered_panel_vf(fps_str)}[base]")
                 else:
                     loop_c = (args.center_in == 0.0) and (center_info["duration"] < target_dur - 0.2)
                     i_ctr = add_input(cmd_inputs, args.center, in_sec=args.center_in, loop=loop_c)
-                    if stagger_vals:
-                        fg.append(f"[{i_ctr}:v]split=3[s_full][s_mid][s_flk]")
-                        fg.append(f"[s_full]{panel_vf(W, H, fps_str, 1.0, 0.5, args.center_cy)}[base]")
-                        fg.append(f"[s_mid]{panel_vf(center_w, H, fps_str, 1.0, 0.5, args.center_cy)}[mid]")
-                        fg.append(f"[s_flk]{panel_vf(flank_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
+                    if left_w == right_w:
+                        if stagger_vals:
+                            fg.append(f"[{i_ctr}:v]split=3[s_full][s_mid][s_flk]")
+                            fg.append(f"[s_full]{panel_vf(W, H, fps_str, 1.0, 0.5, args.center_cy)}[base]")
+                            fg.append(f"[s_mid]{panel_vf(center_w, H, fps_str, 1.0, 0.5, args.center_cy)}[mid]")
+                            fg.append(f"[s_flk]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
+                        else:
+                            fg.append(f"[{i_ctr}:v]split=2[s_mid][s_flk]")
+                            fg.append(f"[s_mid]{panel_vf(center_w, H, fps_str, 1.0, 0.5, args.center_cy)}[mid]")
+                            fg.append(f"[s_flk]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
                     else:
-                        fg.append(f"[{i_ctr}:v]split=2[s_mid][s_flk]")
+                        if stagger_vals:
+                            fg.append(f"[{i_ctr}:v]split=4[s_full][s_mid][s_fl][s_fr]")
+                            fg.append(f"[s_full]{panel_vf(W, H, fps_str, 1.0, 0.5, args.center_cy)}[base]")
+                        else:
+                            fg.append(f"[{i_ctr}:v]split=3[s_mid][s_fl][s_fr]")
                         fg.append(f"[s_mid]{panel_vf(center_w, H, fps_str, 1.0, 0.5, args.center_cy)}[mid]")
-                        fg.append(f"[s_flk]{panel_vf(flank_w, H, fps_str, fzoom, 0.5, args.flank_cy)},split=2[fl_l_raw][fl_r_src]")
+                        fg.append(f"[s_fl]{panel_vf(left_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_l_raw]")
+                        fg.append(f"[s_fr]{panel_vf(right_w, H, fps_str, fzoom, 0.5, args.flank_cy)}[fl_r_src]")
                 fg.append("[fl_r_src]hflip[fl_r_raw]")
 
             if stagger_vals:
@@ -876,9 +1254,9 @@ def main():
                 fg.append(f"[fl_l_raw]{entry_bloom_expr(t1)}[fl_l]")
                 fg.append(f"[fl_r_raw]{entry_bloom_expr(t2)}[fl_r]")
                 fg.append(f"[base][fl_l]overlay=0:0:enable='gte(t,{t1:.4f})'[m1]")
-                fg.append(f"[m1][mid]overlay={flank_w}:0:enable='gte(t,{t1:.4f})'[m2]")
+                fg.append(f"[m1][mid]overlay={left_w}:0:enable='gte(t,{t1:.4f})'[m2]")
                 fg.append(
-                    f"[m2][fl_r]overlay={flank_w + center_w}:0:enable='gte(t,{t2:.4f})',"
+                    f"[m2][fl_r]overlay={left_w + center_w}:0:enable='gte(t,{t2:.4f})',"
                     f"setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709[outv]"
                 )
             else:
@@ -886,7 +1264,8 @@ def main():
 
             st_tag = f", stagger@{stagger_vals[0]:.2f}/{stagger_vals[1]:.2f}s" if stagger_vals else ""
             mode_tag = "L+C+R" if has_lr else f"flank_zoom={fzoom:.2f}x, hflip bookend"
-            layout_desc = f"triptych ({flank_w}|{center_w}|{flank_w}x{H}, {mode_tag}{st_tag})"
+            layout_desc = f"triptych ({left_w}|{center_w}|{right_w}x{H}, {mode_tag}{st_tag})"
+            qa_v_seams = [left_w / float(W), (left_w + center_w) / float(W)]
 
         else:  # side2
             if not args.anchor or not args.accent:
@@ -983,6 +1362,7 @@ def main():
 
             st_tag = f", stagger@{stagger_vals[0]:.2f}s" if stagger_vals else ""
             layout_desc = f"side2 ({accent_w}px {args.accent_side} accent [{len(accent_paths)} item(s)] + {anchor_w}px anchor{st_tag})"
+            qa_v_seams = [(accent_w if args.accent_side == "left" else anchor_w) / float(W)]
 
         actual_dur = n_frames / fps_float
         out_dir = os.path.dirname(os.path.abspath(args.output))
@@ -1029,6 +1409,9 @@ def main():
             top_cy=args.top_cy,
             bottom_cy=args.bottom_cy,
             stagger_vals=stagger_vals,
+            v_seams=qa_v_seams,
+            swap_at=qa_swap_at,
+            extra_banner=qa_extra_banner,
         )
 
 
