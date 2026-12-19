@@ -188,7 +188,7 @@ What `assemble_compilation.py` guarantees automatically:
 Elevate key drops and silky stage gloss without breaking the **15–25% Kinetic Restraint Rule**:
 ```bash
 # 1. Pro Sound Design (run BEFORE assemble_compilation.py to produce upgraded master audio):
-# Auto-syncs whoosh/shutter/riser/sub_drop from cut_list.json + optional custom LPF muffle/tape_stop cues
+# Swish-free --auto-sfx (shutter/sub_drop/tonal riser; pass --include-whoosh only if desired) + custom LPF muffle/silence/bass_boost/scratch/tick/tape_stop cues
 $PY "$COMP_SKILL/scripts/mix_audio_fx.py" --audio "$WORK/audio.m4a" \
   --manifest "$WORK/cut_list.json" --auto-sfx --fx-json "$WORK/audio_fx.json" \
   --out "$WORK/audio_fx.m4a"

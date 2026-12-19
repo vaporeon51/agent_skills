@@ -28,9 +28,9 @@ This skill reuses the shared media engines in sibling skills **`fancam-loop-cura
 4. **Native Vertical Canvas**:
    - **`9:16` (`1080x1920 @ 59.94 fps`)** *(default for TikTok / Reels / Shorts)* — OR **`3:4` (`1080x1440 @ 59.94 fps`)** when the user prefers a wider portrait frame for group choreography or Discord embeds.
    - Enforce **`--strict-res`** (`upscale <= 1.15x`) on every rendered clip — never stretch distant wide stadium specks into soft pixels.
-5. **Flexible Native Runtime (`20–60s` Hook Cut OR Full Song)**:
-   - Short-form TikTok/Reels sweet spot: **`25–55s`** (e.g., Pre-Chorus → Chorus → Dance Break, or Killing Part → Final Chorus) trimmed cleanly to a musical phrase with a smooth audio+video fade-out.
-   - Full-song showcases (`2:30–3:30`) work equally well when rotating across an entire group and multiple comeback stages!
+5. **High-Concentration Native Runtime (`35–50s` Sweet Spot OR Full Song)**:
+   - **Short-form TikTok/Reels sweet spot (DEFAULT — Quality Over Quantity)**: **`35–50s`** of pure concentrated hype with zero redundant second-chorus repetition! Use exact beat-locked `8 ms` audio crossfades to splice seamlessly (e.g., Cold Open Hook → Pre-Chorus Countdown → Single Explosive Chorus → direct splice into Stomp Drum Break / Final Dance Break → Official Logo Outro).
+   - Full-song showcases (`2:30–3:30`) are reserved for when the user explicitly requests a full-track group rotation.
 
 ---
 
@@ -85,16 +85,17 @@ Before cutting clips, write a quick blueprint:
 - **Canvas & Runtime**: `9:16` (`1080x1920`) or `3:4` (`1080x1440`); short-form hook (`25–55s`) or full song.
 - **Member Screen-Time & Killing-Part Sync**: For group edits, give every member clean showcase moments and **align each member's actual vocal/rap/killing-part lines** to clips of *that* member lip-syncing/performing!
 - **Pacing Blueprint (`1.0x` Real-Time Only)**:
-  - **Hook (`0–4s`)**: Instant bright Frame-0 scroll-stopper (`fade_in=0.0`) + optional `1-1-2` concept-still/video pre-beat slide burst (`make_photo_burst.py`).
-  - **Verses / Pre-Chorus**: Clean `1.5–3.5s` member-aligned cuts (`MACRO-POV`, `BUST-CU`, `HERO-3Q`) with occasional syncopated `1.5`/`2.5`/`3`-beat phrasing on vocal pickups & snares.
-  - **Chorus & Dance Break**: Millisecond **choreo-synced outfit & member match-cuts** (`1.0–2.5s` high-energy punches + `3–4s` synchronized full-group formation payoffs), accented with surgical `whip_v`/`whip_h` 1D blur snaps or `flash` + `drop_kick` slams (`<= 20–25%` of cuts!).
-  - **Outro (`3–5s`)**: Bright ending-fairy wink, beaming group pose, or charismatic smile fading cleanly (`fade_out=1.0–1.5s`).
+  - **Scroll-Stopping Hook / Optional Fakeout (`0–5s`)**: Instant bright Frame-0 (`fade_in=0.0`) — either a `1-1-2` concept burst OR a viral **Cute-to-Savage Whiplash Fakeout** (`~1.5s` sweet bright smile/heart over warm chords → DJ `scratch` + glare snap → 3 rapid 6-frame glitch flashes on metallic `tick`s → `100–120 ms` dead-silence vacuum → nuclear 808 drop into quarter-note `0.45–0.50s` syllable-locked hammer cuts!).
+  - **Pre-Chorus & Countdown**: Underwater LPF `muffle` (`~500 Hz`) + dark **tonal `riser`** (zero noise swish) + `1-beat` countdown cuts with metallic `tick`s → **`85–100 ms` `silence` vacuum** right before the drop!
+  - **Chorus & Dance Break**: Millisecond **choreo-synced outfit & member match-cuts** using dynamic **`2-2-1-1-2` heavy-beat rhythm** (`2b – 2b – 1b – 1b – 2b SLAM`, never uniform flat `2s` blocks!), accented with stacked GPU drop hits (`DOUBLE flash + zoom_in + DOUBLE S_Shake:heavy + chroma`) and a pixel-exact **AI Eye-Lock** rapid match-cut run (kept pure hard-cut!).
+  - **Outro (`2–4s`)**: Iconic ending-fairy wink / climax hit dissolving smoothly into the **official 4K group/era logo end-card** (harvested cleanly from the MV/Performance Video with gentle `0.96→1.05x` zoom + velvety GPU Deep Glow) fading cleanly out with a dark hall `reverb_hit` decay.
 
 ### Stage 3 — Offline `1.0x` Clip & Choreo-Plate Extraction (`qa-hq`)
 - Render all clips strictly at **`--speed 1.0`** with `--aspect 9:16 --out-height 1920` (or `3:4` / `1440`), `--auto-track --strict-res --min-fsnr 22 --crf 18 --maxrate 14M`:
   - **Choreo Plates**: Render continuous `1.0x` auto-tracked plates over Chorus 1 / Chorus 2 / Dance Break windows using exact `sync_choreo.py` offsets so Stage 4 can match-cut mid-move across stages & members!
   - **Solo / Killing-Part / Group Highlights**: Keep clean `~10%` headroom (`No-Slice Anatomy Rule`: never chop eyes, forehead, or chins!). For full-group formation shots in `9:16`/`3:4`, frame the center 2–4 performers cleanly or use clean tight MV/Studio Choom framing (never distant blurry specks).
-- **Optional Eye-Lock Match-Cuts (`ai_track.py --mode eye-lock`)**: For hypnotic chorus outfit/member swaps where eyes stay pinned dead-center across cuts (`~2 px` precision), render `1.0x` eye-locked clips via `$PY "$LOOP_SKILL/scripts/ai_track.py" --mode eye-lock --target-eye 0.50,0.34 --width 1080 --height 1920 --qa-out "$WORK/qa_eyelock.jpg"`.
+- **Optional Eye-Lock Match-Cuts (`ai_track.py --mode eye-lock`)**: For hypnotic chorus outfit/member swaps where eyes stay pinned dead-center (`~2–4 px` precision), pass the **EXACT SAME `--target-eye 0.50,0.34` AND IDENTICAL `--eye-scale` (e.g., `0.215`, matching the tightest 16:9 crop floor) + `--lock-roll --border-mode cover`** across every clip in the run so interocular width stays within `±2%`! Keep eye-lock cuts **pure hard-cuts** (no GPU zoom/whip blur on those cuts).
+- **Watermark-Free 4K FanCam Cropping**: Native vertical `2160x3840` broadcast fancams with top-right/bottom-left logos crop 100% clean at `--crop-h 0.78 --track-lock-y` (`cy≈0.48`, still `0.64x` downscale!); horizontal `3840x2160` FaceCams with a top-left pill crop clean at full height (`--crop-h 1.0`, `cx >= 0.30`).
 - Visually inspect clips via `make_grid.py --mode qa-hq` (`read_file`) to confirm sharp 1:1 focus and clean headroom.
 
 ### Stage 4 — Optional Mixed-Media, AI Roto & Sound Design (`1.0x` Real-Time Only)
@@ -108,7 +109,7 @@ Before cutting clips, write a quick blueprint:
     --panel-qa "$WORK/qa_roto_text.jpg" --out "$WORK/clips/hook_textbehind.mp4"
   # Also supports --mode clone-popout (luminous chorus-drop silhouette peel) and --mode fg-overlay (float over stack2)
   ```
-- **Pro Sound Design (`mix_audio_fx.py`, run BEFORE Stage 5 assembly)**: Build drop tension with a smooth underwater LPF `muffle` snapping instantly to `20kHz` dead-on the chorus drop + auto-synced `whoosh`/`shutter`/`riser`/`sub_drop` cues from `cut_list.json`:
+- **Pro Sound Design (`mix_audio_fx.py`, run BEFORE Stage 5 assembly)**: Build massive drop contrast (`+8–10 dB` muffle-to-drop leap!) using underwater LPF `muffle` (`~500 Hz`) + warm dark **tonal `riser`** (`style: "tonal"`) + **`80–120 ms` `silence` vacuum pockets** right before nuclear drops + dynamic **`bass_boost`** (`+3 dB <=95 Hz`) + punchy `sub_drop`s, tucked `shutter`s, `scratch` / `tick` fakeout cues, and dark hall `reverb_hit`s — **avoiding plasticky `whoosh` swipe swishes** (`--auto-sfx` omits them by default):
   ```bash
   $PY "$COMP_SKILL/scripts/mix_audio_fx.py" --audio "$WORK/song_audio.m4a" \
     --manifest "$WORK/cut_list.json" --auto-sfx --fx-json "$WORK/audio_fx.json" \

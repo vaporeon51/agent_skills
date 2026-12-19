@@ -12,21 +12,31 @@ Features:
                 the drop frame.
   * tape_stop : Smooth cubic-interpolated playback pitch deceleration
                 (1.0x -> 0.12x) with click-free resume.
-- 5 Procedurally Synthesized, Phone-Speaker-Audible SFX Layers (peaked dead-on t):
-  * whoosh    : Dual-layered swept bandpass pink noise + crisp mid-high metallic
-                swish + warm air body.
-  * shutter   : Realistic dual-transient mechanical camera shutter click
-                (primary curtain snap + 38ms mirror-slap + woody body).
+  * silence   : Click-free tapered literal 0.0 dead-silence vacuum pocket
+                (e.g. 80-120ms pre-drop; optionally mutes bleeding SFX too).
+  * bass_boost: Smoothly crossfaded warm low-shelf bass boost (<=95Hz) +
+                optional vocal presence (~3.5kHz) over heavy drop windows.
+- 7 Procedurally Synthesized, Phone-Speaker-Audible SFX Layers (peaked dead-on t):
+  * riser     : Clean warm dark in-key tonal sub-synth pitch-rise + filtered
+                hall swell (style="tonal", default, zero white-noise hiss) or
+                classic swept bandpass noise (style="noise").
   * sub_drop  : Exponential 808 pitch-sweep sine (105Hz -> 34Hz) + tanh harmonic
                 warmth for phone speakers + tight 8ms punch transient.
-  * riser     : Ascending resonant filter-swept noise (250Hz -> 5500Hz) + subtle
-                rising octave synth shimmer cutting cleanly 10ms before end.
   * reverb_hit: Impact transient + shimmering stereo atmospheric wash tail.
+  * shutter   : Realistic dual-transient mechanical camera shutter click
+                (primary curtain snap + 38ms mirror-slap + woody body).
+  * scratch   : Crisp DJ vinyl record scratch + pitch-crash digital glitch rip
+                for scroll-stopping fakeout intros.
+  * tick      : Crisp metallic countdown tick (style="countdown") or industrial
+                metallic blade-cock transient (style="blade").
+  * whoosh    : Dual-layered swept bandpass pink noise + crisp mid-high metallic
+                swish + warm air body (available explicitly or via --include-whoosh).
 - Auto-Cue Extraction (--manifest cut_list.json --auto-sfx):
-  * whip_* / zoom_* / spin_* transitions -> whoosh
+  * Swish-free by default: does NOT spam whoosh on whip/zoom/spin cuts unless
+    --include-whoosh is explicitly passed.
   * type == "still" -> shutter
-  * pulse == "drop_kick" or major-drop flash -> sub_drop (+ optional 1.4s riser
-    leading into the first major drop)
+  * pulse == "drop_kick" or major-drop flash -> sub_drop (+ optional 1.4s tonal
+    riser leading into the first major drop)
   * Minimum per-type spacing prevents cluttered mixes; --sfx-gain trims all SFX.
 - Clean Broadcast Mastering:
   * float32 mixing, soft-knee lookahead peak limiter capped strictly at -1.0 dBFS
@@ -34,8 +44,8 @@ Features:
 
 Usage:
   mix_audio_fx.py --audio song.m4a --out audio_fx.m4a \
-    [--manifest cut_list.json --auto-sfx] [--fx-json audio_fx.json] \
-    [--sfx-gain 0.0] [--dump-cues rendered_cues.json]
+    [--manifest cut_list.json --auto-sfx [--include-whoosh]] \
+    [--fx-json audio_fx.json] [--sfx-gain 0.0] [--dump-cues rendered_cues.json]
 """
 import argparse
 import hashlib
@@ -56,8 +66,8 @@ CHANNELS = 2
 LIMITER_CEILING_DB = -1.0
 LIMITER_CEILING_LIN = 10.0 ** (LIMITER_CEILING_DB / 20.0)
 
-FILTER_TYPES = {"muffle", "tape_stop"}
-SFX_TYPES = {"whoosh", "shutter", "sub_drop", "riser", "reverb_hit"}
+FILTER_TYPES = {"muffle", "tape_stop", "silence", "bass_boost"}
+SFX_TYPES = {"whoosh", "shutter", "sub_drop", "riser", "reverb_hit", "scratch", "tick"}
 ALL_CUE_TYPES = FILTER_TYPES | SFX_TYPES
 
 # Default minimum spacing (seconds) between auto-generated SFX of the same type
@@ -67,6 +77,8 @@ DEFAULT_AUTO_MIN_GAP = {
     "sub_drop": 1.60,
     "riser": 4.00,
     "reverb_hit": 1.50,
+    "scratch": 1.00,
+    "tick": 0.12,
 }
 
 # Drop keywords used when identifying major drops on "flash" transitions
@@ -232,6 +244,48 @@ def biquad_bandpass_sos(fc_hz, q, sr=SAMPLE_RATE):
     a1 = -2.0 * cos_w0
     a2 = 1.0 - alpha
 
+    return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]], dtype=np.float64)
+
+
+def rbj_low_shelf_sos(fc_hz, gain_db, slope=0.90, sr=SAMPLE_RATE):
+    """RBJ Audio EQ Cookbook low-shelf biquad filter as a single SOS row."""
+    nyq = 0.5 * sr
+    fc = float(np.clip(fc_hz, 25.0, nyq * 0.90))
+    slope = float(np.clip(slope, 0.20, 1.00))
+    amp = 10.0 ** (float(gain_db) / 40.0)
+    w0 = 2.0 * math.pi * fc / sr
+    cos_w0 = math.cos(w0)
+    sin_w0 = math.sin(w0)
+    radicand = max(1e-6, (amp + 1.0 / amp) * (1.0 / slope - 1.0) + 2.0)
+    alpha = (sin_w0 / 2.0) * math.sqrt(radicand)
+    sq_a = 2.0 * math.sqrt(amp) * alpha
+
+    b0 = amp * ((amp + 1.0) - (amp - 1.0) * cos_w0 + sq_a)
+    b1 = 2.0 * amp * ((amp - 1.0) - (amp + 1.0) * cos_w0)
+    b2 = amp * ((amp + 1.0) - (amp - 1.0) * cos_w0 - sq_a)
+    a0 = (amp + 1.0) + (amp - 1.0) * cos_w0 + sq_a
+    a1 = -2.0 * ((amp - 1.0) + (amp + 1.0) * cos_w0)
+    a2 = (amp + 1.0) + (amp - 1.0) * cos_w0 - sq_a
+    return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]], dtype=np.float64)
+
+
+def rbj_peaking_eq_sos(fc_hz, gain_db, q=1.15, sr=SAMPLE_RATE):
+    """RBJ Audio EQ Cookbook peaking EQ biquad filter as a single SOS row."""
+    nyq = 0.5 * sr
+    fc = float(np.clip(fc_hz, 40.0, nyq * 0.92))
+    q = max(0.25, float(q))
+    amp = 10.0 ** (float(gain_db) / 40.0)
+    w0 = 2.0 * math.pi * fc / sr
+    cos_w0 = math.cos(w0)
+    sin_w0 = math.sin(w0)
+    alpha = sin_w0 / (2.0 * q)
+
+    b0 = 1.0 + alpha * amp
+    b1 = -2.0 * cos_w0
+    b2 = 1.0 - alpha * amp
+    a0 = 1.0 + alpha / amp
+    a1 = -2.0 * cos_w0
+    a2 = 1.0 - alpha / amp
     return np.array([[b0 / a0, b1 / a0, b2 / a0, 1.0, a1 / a0, a2 / a0]], dtype=np.float64)
 
 
@@ -472,6 +526,105 @@ def apply_tape_stop_cue(music, cue):
         ramp = (0.5 - 0.5 * np.cos(math.pi * t_res)).astype(np.float32)
         out[i_end : i_end + res_len] *= ramp[:, None]
 
+    return out
+
+
+def apply_silence_cue(audio, cue):
+    """
+    Carve a click-free tapered literal 0.0 dead-silence vacuum pocket over
+    [start, end). Supports `fade_ms` (default 3.0ms) as well as optional
+    `fade_out_ms` / `fade_in_ms` overrides. Preserves input array dtype.
+    """
+    n_total = audio.shape[0]
+    dur_total = n_total / SAMPLE_RATE
+
+    start = max(0.0, float(cue.get("start", 0.0)))
+    end = min(dur_total, float(cue.get("end", start)))
+    if end <= start:
+        return audio
+
+    fade_ms = float(np.clip(cue.get("fade_ms", 3.0), 0.0, 50.0))
+    fade_out_ms = float(np.clip(cue.get("fade_out_ms", fade_ms), 0.0, 50.0))
+    fade_in_ms = float(np.clip(cue.get("fade_in_ms", fade_ms), 0.0, 50.0))
+
+    i0 = max(0, min(n_total, int(round(start * SAMPLE_RATE))))
+    i1 = max(0, min(n_total, int(round(end * SAMPLE_RATE))))
+    if i1 <= i0:
+        return audio
+
+    fo = min(i0, int(round((fade_out_ms / 1000.0) * SAMPLE_RATE)))
+    fi = min(n_total - i1, int(round((fade_in_ms / 1000.0) * SAMPLE_RATE)))
+
+    out = audio.copy()
+    if fo > 1:
+        u = np.linspace(0.0, 1.0, fo, dtype=np.float64)
+        ramp_out = (0.5 + 0.5 * np.cos(math.pi * u)).astype(out.dtype)
+        out[i0 - fo : i0] *= ramp_out[:, None]
+    out[i0:i1] = 0.0
+    if fi > 1:
+        u = np.linspace(0.0, 1.0, fi, dtype=np.float64)
+        ramp_in = (0.5 - 0.5 * np.cos(math.pi * u)).astype(out.dtype)
+        out[i1 : i1 + fi] *= ramp_in[:, None]
+    return out
+
+
+def apply_bass_boost_cue(music, cue):
+    """
+    Smoothly apply a warm RBJ low-shelf bass boost (<= freq_hz) plus optional
+    crisp vocal presence (~3.5kHz) over [start, end], crossfaded over `fade_ms`
+    at both edges for zero-click drop/drum-break emphasis.
+    """
+    n_total = music.shape[0]
+    dur_total = n_total / SAMPLE_RATE
+
+    start = max(0.0, float(cue.get("start", 0.0)))
+    end = min(dur_total, float(cue.get("end", start)))
+    if end - start < 0.01:
+        return music
+
+    gain_db = float(np.clip(cue.get("gain_db", 3.0), -12.0, 12.0))
+    freq_hz = float(np.clip(cue.get("freq_hz", 95.0), 35.0, 400.0))
+    presence_db = float(np.clip(cue.get("presence_db", 0.8), -9.0, 9.0))
+    presence_hz = float(np.clip(cue.get("presence_hz", 3500.0), 800.0, 12000.0))
+    fade_ms = float(np.clip(cue.get("fade_ms", 35.0), 2.0, 500.0))
+
+    if abs(gain_db) < 1e-4 and abs(presence_db) < 1e-4:
+        return music
+
+    i_start = max(0, min(n_total, int(round(start * SAMPLE_RATE))))
+    i_end = max(0, min(n_total, int(round(end * SAMPLE_RATE))))
+    seg_len = i_end - i_start
+    if seg_len < 16:
+        return music
+
+    nyq = 0.5 * SAMPLE_RATE
+    sos_list = [signal.butter(2, 28.0 / nyq, btype="high", output="sos")]
+    if abs(gain_db) >= 1e-4:
+        sos_list.append(rbj_low_shelf_sos(freq_hz, gain_db, slope=0.90))
+    if abs(presence_db) >= 1e-4:
+        sos_list.append(rbj_peaking_eq_sos(presence_hz, presence_db, q=1.15))
+    sos_all = np.vstack(sos_list)
+
+    # Pre-roll context so biquad filters settle cleanly before i_start
+    ctx = min(i_start, 4096)
+    src = music[i_start - ctx : i_end].astype(np.float64)
+    wet = signal.sosfilt(sos_all, src, axis=0)[ctx:]
+    dry = src[ctx:]
+
+    w = np.ones(seg_len, dtype=np.float64)
+    fade_n = int(round((fade_ms / 1000.0) * SAMPLE_RATE))
+    fade_in_n = min(fade_n, seg_len // 2)
+    fade_out_n = min(fade_n, seg_len - fade_in_n)
+    if fade_in_n > 1:
+        u_in = np.linspace(0.0, 1.0, fade_in_n, dtype=np.float64)
+        w[:fade_in_n] = 0.5 - 0.5 * np.cos(math.pi * u_in)
+    if fade_out_n > 1:
+        u_out = np.linspace(0.0, 1.0, fade_out_n, dtype=np.float64)
+        w[-fade_out_n:] = 0.5 + 0.5 * np.cos(math.pi * u_out)
+
+    blended = dry * (1.0 - w[:, None]) + wet * w[:, None]
+    out = music.copy()
+    out[i_start:i_end] = blended.astype(np.float32)
     return out
 
 
@@ -740,12 +893,10 @@ def synth_sub_drop(cue, rng):
     return _normalize_peak(stereo), pre_atk
 
 
-def synth_riser(cue, rng):
+def _synth_riser_noise(cue, rng):
     """
-    Smoothly ascending resonant filter-swept noise (250Hz -> 5500Hz) + subtle
-    rising octave synth shimmer, terminating abruptly 10ms before `end`.
-    Returns (stereo_float64, end_offset_samples) where end_offset_samples corresponds
-    to `end` (so the audio itself ends 10ms earlier!).
+    Classic ascending resonant filter-swept noise (250Hz -> 5500Hz) + subtle
+    rising octave synth shimmer, terminating abruptly `cut_gap_ms` before `end`.
     """
     dur = float(np.clip(cue.get("dur", 1.80), 0.30, 6.00))
     gap_ms = float(np.clip(cue.get("cut_gap_ms", 10.0), 4.0, 40.0))
@@ -806,6 +957,119 @@ def synth_riser(cue, rng):
     full = np.zeros((n_total, 2), dtype=np.float64)
     full[:n_active] = mix
     return full, n_total
+
+
+def _synth_riser_tonal(cue, rng):
+    """
+    Clean, warm, dark, in-key tonal sub-synth pitch-rise + filtered hall swell
+    with ZERO white-noise swipe/hiss. Terminates cleanly `cut_gap_ms` before `end`.
+    """
+    dur = float(np.clip(cue.get("dur", 1.80), 0.30, 6.00))
+    gap_ms = float(np.clip(cue.get("cut_gap_ms", 10.0), 4.0, 40.0))
+    root_hz = float(np.clip(cue.get("root_hz", 65.41), 30.0, 260.0))
+
+    n_total = max(256, int(round(dur * SAMPLE_RATE)))
+    gap_samples = int(round((gap_ms / 1000.0) * SAMPLE_RATE))
+    n_active = max(128, n_total - gap_samples)
+
+    u = np.linspace(0.0, 1.0, n_active, dtype=np.float64)
+    nyq = 0.5 * SAMPLE_RATE
+
+    # 1. Warm analog sub-synth pitch-rise: smooth 1-octave glide with stereo detune
+    f_sub = root_hz * (2.0 ** (u ** 1.15))
+    ph_l = 2.0 * math.pi * np.cumsum(f_sub * 0.9968) / SAMPLE_RATE
+    ph_r = 2.0 * math.pi * np.cumsum(f_sub * 1.0032) / SAMPLE_RATE
+
+    def _analog_sub_voice(ph):
+        raw = (
+            0.78 * np.sin(ph)
+            + 0.36 * np.sin(2.0 * ph + 0.25)
+            + 0.18 * np.sin(3.0 * ph + 0.80)
+            + 0.08 * np.sin(4.0 * ph + 1.40)
+        )
+        return np.tanh(1.85 * raw) / math.tanh(1.85)
+
+    sub_rise = np.stack([_analog_sub_voice(ph_l), _analog_sub_voice(ph_r)], axis=1)
+
+    # 2. Dark tonal fifth + minor-3rd cinematic tension swell through warm swept LPF
+    f_fifth = (root_hz * 1.4983) * (2.0 ** (u ** 1.25))
+    f_min3 = (root_hz * 2.3784) * (1.5 ** (u ** 1.35))
+    ph_5l = 2.0 * math.pi * np.cumsum(f_fifth * 0.995) / SAMPLE_RATE
+    ph_5r = 2.0 * math.pi * np.cumsum(f_fifth * 1.005) / SAMPLE_RATE
+    ph_3l = 2.0 * math.pi * np.cumsum(f_min3 * 0.994) / SAMPLE_RATE
+    ph_3r = 2.0 * math.pi * np.cumsum(f_min3 * 1.006) / SAMPLE_RATE
+
+    pad_l = 0.60 * np.sin(ph_5l) + 0.28 * np.sin(2.0 * ph_5l) + 0.42 * np.sin(ph_3l)
+    pad_r = 0.60 * np.sin(ph_5r) + 0.28 * np.sin(2.0 * ph_5r) + 0.42 * np.sin(ph_3r)
+    pad_raw = np.tanh(1.5 * np.stack([pad_l, pad_r], axis=1))
+
+    fc_open = 360.0 * ((1650.0 / 360.0) ** (u ** 1.3))
+    pad_warm = swept_butter_lpf_ola(pad_raw, fc_open, order=2, hop=256)
+
+    # 3. Filtered multi-tap concert-hall reverb swell fed purely from tonal synth (zero noise)
+    tonal_core = 0.72 * sub_rise + 0.58 * pad_warm
+    rev_wet = np.zeros_like(tonal_core)
+    hall_taps = (
+        (31.0, 0.36, True),
+        (59.0, 0.32, False),
+        (97.0, 0.28, True),
+        (149.0, 0.24, False),
+        (211.0, 0.20, True),
+        (283.0, 0.16, False),
+        (367.0, 0.12, True),
+    )
+    for d_ms, g, swap in hall_taps:
+        d = int(round((d_ms / 1000.0) * SAMPLE_RATE))
+        if d < n_active:
+            src = tonal_core[:-d, ::-1] if swap else tonal_core[:-d]
+            rev_wet[d:] += g * src
+    sos_rev_lp = signal.butter(2, 1350.0 / nyq, btype="low", output="sos")
+    sos_rev_hp = signal.butter(2, 110.0 / nyq, btype="high", output="sos")
+    rev_wet = signal.sosfilt(sos_rev_hp, signal.sosfilt(sos_rev_lp, rev_wet, axis=0), axis=0)
+
+    # Smooth exponential anticipation swell
+    env_sub = (0.14 + 0.86 * (u ** 1.65)) * np.sin(0.5 * math.pi * np.minimum(1.0, u / 0.15))
+    env_rev = (u ** 2.15) * (0.20 + 0.80 * np.sin(0.5 * math.pi * u))
+
+    mix = (
+        0.78 * sub_rise * env_sub[:, None]
+        + 0.52 * pad_warm * env_rev[:, None]
+        + 0.62 * rev_wet * env_rev[:, None]
+    )
+
+    # Clean HPF 50Hz + warm LPF 2200Hz so it stays dark, warm, and 100% hiss-free
+    sos_hp = signal.butter(2, 50.0 / nyq, btype="high", output="sos")
+    sos_lp = signal.butter(2, 2200.0 / nyq, btype="low", output="sos")
+    mix = signal.sosfilt(sos_lp, signal.sosfilt(sos_hp, mix, axis=0), axis=0)
+
+    # Soft 60ms fade-in & crisp 7ms cutoff before silence gap
+    fi = min(n_active // 4, int(round(0.060 * SAMPLE_RATE)))
+    if fi > 1:
+        mix[:fi] *= (0.5 - 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fi)))[:, None]
+    fo = min(n_active // 6, max(16, int(round(0.007 * SAMPLE_RATE))))
+    if fo > 1:
+        mix[-fo:] *= (0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fo)))[:, None]
+
+    mix = _normalize_peak(np.tanh(1.5 * _normalize_peak(mix)))
+
+    full = np.zeros((n_total, 2), dtype=np.float64)
+    full[:n_active] = mix
+    return full, n_total
+
+
+def synth_riser(cue, rng):
+    """
+    Riser synthesizer supporting:
+    - style="tonal" (default): Clean, warm, dark, in-key tonal sub-synth pitch-rise
+      + filtered hall swell (zero white-noise swipe/hiss; optional `root_hz=65.41`).
+    - style="noise": Classic ascending resonant bandpass noise + octave shimmer.
+    Returns (stereo_float64, end_offset_samples) aligned so audio cuts cleanly
+    `cut_gap_ms` before `end`.
+    """
+    style = str(cue.get("style", "tonal")).strip().lower()
+    if style == "noise":
+        return _synth_riser_noise(cue, rng)
+    return _synth_riser_tonal(cue, rng)
 
 
 def synth_reverb_hit(cue, rng):
@@ -874,12 +1138,295 @@ def synth_reverb_hit(cue, rng):
     return _normalize_peak(mix), pre_atk
 
 
+def synth_scratch(cue, rng):
+    """
+    Crisp DJ vinyl record scratch + pitch-crash digital glitch rip for
+    scroll-stopping fakeout intros. Peaked DEAD-ON `t`.
+    Returns (stereo_float64, peak_offset_samples).
+    """
+    dur = float(np.clip(cue.get("dur", 0.38), 0.12, 1.50))
+    n = max(128, int(round(dur * SAMPLE_RATE)))
+    pre_atk = int(round(0.001 * SAMPLE_RATE))
+    n_scr = max(64, int(round(0.46 * n)))
+    n_crash = max(64, n - n_scr)
+    n = n_scr + n_crash
+    nyq = 0.5 * SAMPLE_RATE
+
+    # Synthesize a harmonically rich virtual vinyl groove to scrub across
+    n_src = max(int(round(0.80 * SAMPLE_RATE)), n * 2)
+    t_src = np.arange(n_src, dtype=np.float64) / SAMPLE_RATE
+    groove_l = (
+        0.42 * np.sin(2.0 * math.pi * 261.63 * t_src)
+        + 0.34 * np.sin(2.0 * math.pi * 329.63 * t_src + 0.4)
+        + 0.28 * np.sin(2.0 * math.pi * 392.00 * t_src + 1.1)
+        + 0.24 * np.sin(2.0 * math.pi * 523.25 * t_src + 0.7)
+        + 0.18 * np.sin(2.0 * math.pi * 659.25 * t_src + 1.8)
+        + 0.14 * np.sin(2.0 * math.pi * 880.00 * t_src + 2.3)
+    )
+    groove_r = (
+        0.42 * np.sin(2.0 * math.pi * 262.40 * t_src + 0.2)
+        + 0.34 * np.sin(2.0 * math.pi * 328.90 * t_src + 0.9)
+        + 0.28 * np.sin(2.0 * math.pi * 393.10 * t_src + 1.5)
+        + 0.24 * np.sin(2.0 * math.pi * 522.10 * t_src + 0.3)
+        + 0.18 * np.sin(2.0 * math.pi * 661.00 * t_src + 2.1)
+        + 0.14 * np.sin(2.0 * math.pi * 878.20 * t_src + 1.2)
+    )
+    surface = 0.12 * generate_pink_noise_stereo(n_src, rng, width=0.50)
+    groove = np.tanh(1.6 * (np.stack([groove_l, groove_r], axis=1) + surface))
+    x_src = np.arange(n_src, dtype=np.float64)
+    cs_groove = interpolate.CubicSpline(x_src, groove, axis=0)
+
+    # Part 1: Violent DJ vinyl back-and-forth scrub + shock rip transient
+    u_s = np.linspace(0.0, 1.0, n_scr, dtype=np.float64)
+    vel = (
+        3.2 * np.exp(-((u_s - 0.14) / 0.11) ** 2)
+        - 3.8 * np.exp(-((u_s - 0.46) / 0.13) ** 2)
+        + 2.7 * np.exp(-((u_s - 0.78) / 0.12) ** 2)
+        - 1.2 * np.exp(-((u_s - 0.96) / 0.06) ** 2)
+    )
+    read_pos = np.clip((0.40 * n_src) + np.cumsum(vel), 16.0, float(n_src - 16))
+    scrubbed = cs_groove(read_pos)
+
+    f_vinyl = 360.0 + 680.0 * np.abs(vel)
+    ph_v = 2.0 * math.pi * np.cumsum(f_vinyl) / SAMPLE_RATE
+    vel_gate = np.minimum(1.0, np.abs(vel))
+    vinyl_tone = (
+        0.52 * np.sin(ph_v)
+        + 0.40 * np.sin(2.0 * ph_v + 0.9 * np.sin(3.0 * ph_v))
+        + 0.28 * np.sin(3.0 * ph_v)
+    ) * vel_gate
+
+    sos_scr_bp = signal.butter(2, [850.0 / nyq, 4800.0 / nyq], btype="band", output="sos")
+    sos_scr_hp = signal.butter(2, 220.0 / nyq, btype="high", output="sos")
+    vinyl_noise = _tame_noise_crest(
+        signal.sosfilt(sos_scr_bp, generate_white_noise_stereo(n_scr, rng, width=0.45), axis=0),
+        drive=2.4,
+    )
+    scratch_part = (
+        0.95 * scrubbed
+        + 0.62 * np.stack([vinyl_tone, vinyl_tone * 0.92], axis=1)
+        + 0.36 * vinyl_noise * np.minimum(1.0, np.abs(vel) / 1.3)[:, None]
+    )
+    scratch_part = signal.sosfilt(sos_scr_hp, scratch_part, axis=0)
+    scratch_part = 0.72 * np.tanh(2.8 * scratch_part)
+
+    # Needle-rip shock transient dead-on start
+    t_shk = np.arange(n_scr, dtype=np.float64) / SAMPLE_RATE
+    shk_env = np.minimum(1.0, t_shk / 0.0005) * np.exp(-t_shk / 0.022)
+    shk_metal = (
+        np.sin(2.0 * math.pi * 2340.0 * t_shk + 1.5 * np.sin(2.0 * math.pi * 890.0 * t_shk))
+        + 0.65 * np.sin(2.0 * math.pi * 4180.0 * t_shk)
+    ) * shk_env
+    sos_shk = signal.butter(2, [1500.0 / nyq, 10000.0 / nyq], btype="band", output="sos")
+    shk_noise = _tame_noise_crest(
+        signal.sosfilt(sos_shk, generate_white_noise_stereo(n_scr, rng, width=0.60), axis=0),
+        drive=2.8,
+    ) * (np.minimum(1.0, t_shk / 0.0004) * np.exp(-t_shk / 0.015))[:, None]
+    scratch_part += 0.42 * np.stack([shk_metal, shk_metal], axis=1) + 0.48 * shk_noise
+    scratch_part = 0.78 * np.tanh(scratch_part / 0.78)
+
+    # Part 2: Pitch-crash dive + bitcrushed digital glitch stutter rip
+    u_c = np.linspace(0.0, 1.0, n_crash, dtype=np.float64)
+    rates_c = 1.15 * np.exp(-3.4 * u_c) + 0.04
+    pos_c = np.clip((0.45 * n_src) + np.cumsum(rates_c), 16.0, float(n_src - 16))
+    crashed = cs_groove(pos_c)
+
+    f_dive = 38.0 + 390.0 * np.exp(-4.2 * u_c)
+    ph_dive = 2.0 * math.pi * np.cumsum(f_dive) / SAMPLE_RATE
+    dive_tone = (
+        np.tanh(2.8 * (0.70 * np.sin(ph_dive) + 0.35 * np.sin(2.0 * ph_dive)))
+        * np.exp(-1.1 * u_c)
+    )
+
+    glitch = crashed.copy()
+    slice_len = max(32, int(round(0.014 * SAMPLE_RATE)))
+    for k in range(0, n_crash - slice_len, slice_len):
+        idx_k = k // slice_len
+        if idx_k % 2 == 1:
+            seg = glitch[max(0, k - slice_len) : k]
+            if len(seg) == slice_len:
+                decim = seg[::6]
+                crushed = np.repeat(decim, 6, axis=0)[:slice_len]
+                crushed = np.round(crushed * 7.0) / 7.0
+                if idx_k % 4 == 3:
+                    crushed = crushed[:, ::-1]
+                glitch[k : k + slice_len] = 1.15 * crushed
+
+    t_c = np.arange(n_crash, dtype=np.float64) / SAMPLE_RATE
+    ring = np.sign(np.sin(2.0 * math.pi * (190.0 + 950.0 * (1.0 - u_c)) * t_c))
+    crash_part = (
+        0.85 * glitch * (0.65 + 0.35 * ring[:, None])
+        + 0.58 * np.stack([dive_tone, dive_tone], axis=1)
+    )
+    crash_part = 0.72 * np.tanh(2.0 * crash_part)
+
+    # Clean 2ms crossfade between vinyl scratch & pitch-crash glitch
+    xf = min(int(round(0.002 * SAMPLE_RATE)), n_scr // 4, n_crash // 4)
+    if xf > 1:
+        ramp_in = (0.5 - 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, xf)))[:, None]
+        ramp_out = 1.0 - ramp_in
+        scratch_part[-xf:] *= ramp_out
+        crash_part[:xf] *= ramp_in
+
+    out = np.concatenate([scratch_part, crash_part], axis=0)
+    sos_hp = signal.butter(2, 45.0 / nyq, btype="high", output="sos")
+    out = signal.sosfilt(sos_hp, out, axis=0)
+
+    if pre_atk > 1 and pre_atk < out.shape[0]:
+        out[:pre_atk] *= (0.5 - 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, pre_atk)))[:, None]
+    fo = min(out.shape[0] // 5, max(32, int(round(0.008 * SAMPLE_RATE))))
+    if fo > 1:
+        out[-fo:] *= (0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, fo)))[:, None]
+
+    return _normalize_peak(out), pre_atk
+
+
+def _synth_tick_countdown(cue, rng, pitch_hz):
+    """Crisp metallic sonar countdown tick cutting cleanly over muffled build-ups."""
+    freq = float(np.clip(pitch_hz, 250.0, 9000.0))
+    dur = float(np.clip(cue.get("dur", 0.14), 0.04, 0.60))
+    n = max(64, int(round(dur * SAMPLE_RATE)))
+    pre_atk = int(round(0.0004 * SAMPLE_RATE))
+    t = np.arange(n, dtype=np.float64) / SAMPLE_RATE
+    nyq = 0.5 * SAMPLE_RATE
+
+    atk = np.minimum(1.0, t / 0.00035)
+    env_ping = atk * np.exp(-t / 0.032)
+    env_click = atk * np.exp(-t / 0.0045)
+
+    p3_l = min(nyq * 0.90, freq * 3.17)
+    p3_r = min(nyq * 0.90, freq * 3.15)
+    p2_l = min(nyq * 0.90, freq * 2.003)
+    p2_r = min(nyq * 0.90, freq * 1.997)
+
+    ping_l = (
+        0.65 * np.sin(2.0 * math.pi * freq * t)
+        + 0.35 * np.sin(2.0 * math.pi * p2_l * t + 0.4)
+        + 0.22 * np.sin(2.0 * math.pi * p3_l * t + 1.1) * np.exp(-t / 0.014)
+    ) * env_ping
+    ping_r = (
+        0.65 * np.sin(2.0 * math.pi * min(nyq * 0.90, freq * 1.005) * t + 0.2)
+        + 0.35 * np.sin(2.0 * math.pi * p2_r * t + 0.9)
+        + 0.22 * np.sin(2.0 * math.pi * p3_r * t + 0.3) * np.exp(-t / 0.014)
+    ) * env_ping
+
+    wn = generate_white_noise_stereo(n, rng, width=0.25)
+    sos_bp = signal.butter(3, [2200.0 / nyq, 9000.0 / nyq], btype="band", output="sos")
+    click = _tame_noise_crest(signal.sosfilt(sos_bp, wn, axis=0), drive=2.6) * env_click[:, None]
+
+    mix = 0.85 * np.stack([ping_l, ping_r], axis=1) + 0.72 * click
+    mix = np.tanh(1.9 * _normalize_peak(mix))
+
+    tail = min(256, n // 5)
+    if tail > 1:
+        mix[-tail:] *= (0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, tail)))[:, None]
+    return _normalize_peak(mix), pre_atk
+
+
+def _synth_tick_blade(cue, rng, pitch_hz):
+    """Industrial metallic blade-cock / bolt-rack transient peaked dead-on `t`."""
+    dur = float(np.clip(cue.get("dur", 0.095), 0.05, 0.45))
+    pitch_scale = float(np.clip(cue.get("pitch_scale", pitch_hz / 1850.0), 0.35, 2.40))
+    n = max(128, int(round(dur * SAMPLE_RATE)))
+    pre_n = min(n // 3, int(round(0.011 * SAMPLE_RATE)))
+    t = (np.arange(n, dtype=np.float64) - pre_n) / SAMPLE_RATE
+    nyq = 0.5 * SAMPLE_RATE
+
+    out = np.zeros((n, 2), dtype=np.float64)
+
+    # Pre-attack metallic slide scrape leading directly into the bolt slam
+    if pre_n > 16:
+        u_pre = np.linspace(0.0, 1.0, pre_n, dtype=np.float64)
+        wn_pre = generate_white_noise_stereo(pre_n, rng, width=0.55)
+        fc_lo = min(nyq * 0.75, 2100.0 * pitch_scale)
+        fc_hi = min(nyq * 0.90, 6800.0 * pitch_scale)
+        fc_pre = fc_lo * ((max(fc_lo + 100.0, fc_hi) / fc_lo) ** u_pre)
+        scrape = _tame_noise_crest(swept_bandpass_ola(wn_pre, fc_pre, 4.2, hop=64), drive=2.6)
+        env_pre = (u_pre ** 1.6) * np.sin(0.5 * math.pi * u_pre)
+        out[:pre_n] += 0.42 * scrape * env_pre[:, None]
+
+    t_pos = np.maximum(0.0, t)
+    active = (t >= 0.0).astype(np.float64)
+    atk = np.minimum(1.0, t_pos / 0.00035) * active
+
+    f1 = min(nyq * 0.85, 1980.0 * pitch_scale)
+    f2 = min(nyq * 0.85, 3190.0 * pitch_scale)
+    f3 = min(nyq * 0.85, 4870.0 * pitch_scale)
+    f4 = min(nyq * 0.88, 7150.0 * pitch_scale)
+    fm_mod = 0.55 * np.sin(2.0 * math.pi * min(nyq * 0.80, 1420.0 * pitch_scale) * t_pos) * np.exp(-t_pos / 0.006)
+    steel_l = (
+        0.48 * np.sin(2.0 * math.pi * f1 * t_pos + fm_mod) * np.exp(-t_pos / 0.024)
+        + 0.40 * np.sin(2.0 * math.pi * f2 * t_pos + 0.7 * fm_mod) * np.exp(-t_pos / 0.017)
+        + 0.32 * np.sin(2.0 * math.pi * f3 * t_pos + 0.5) * np.exp(-t_pos / 0.011)
+        + 0.22 * np.sin(2.0 * math.pi * f4 * t_pos + 1.3) * np.exp(-t_pos / 0.007)
+    ) * atk
+    steel_r = (
+        0.48 * np.sin(2.0 * math.pi * min(nyq * 0.88, f1 * 1.012) * t_pos + fm_mod) * np.exp(-t_pos / 0.024)
+        + 0.40 * np.sin(2.0 * math.pi * (f2 * 0.991) * t_pos + 0.7 * fm_mod) * np.exp(-t_pos / 0.017)
+        + 0.32 * np.sin(2.0 * math.pi * min(nyq * 0.88, f3 * 1.008) * t_pos + 1.1) * np.exp(-t_pos / 0.011)
+        + 0.22 * np.sin(2.0 * math.pi * (f4 * 0.994) * t_pos + 0.2) * np.exp(-t_pos / 0.007)
+    ) * atk
+
+    wn = generate_white_noise_stereo(n, rng, width=0.35)
+    sos_bp = signal.butter(3, [1400.0 / nyq, 11000.0 / nyq], btype="band", output="sos")
+    burst = _tame_noise_crest(signal.sosfilt(sos_bp, wn, axis=0), drive=2.8)
+    env_burst = atk * np.exp(-t_pos / 0.0085)
+
+    f_thud = 68.0 + 150.0 * np.exp(-t_pos / 0.008)
+    ph_thud = 2.0 * math.pi * np.cumsum(f_thud * active) / SAMPLE_RATE
+    thud = np.tanh(2.4 * np.sin(ph_thud)) * atk * np.exp(-t_pos / 0.024)
+
+    # Secondary latch click at +25ms
+    t_b2 = t - 0.025
+    act2 = (t_b2 >= 0.0).astype(np.float64)
+    tp2 = np.maximum(0.0, t_b2)
+    atk2 = np.minimum(1.0, tp2 / 0.0004) * act2
+    bolt2_tone = (
+        0.55 * np.sin(2.0 * math.pi * min(nyq * 0.85, 2550.0 * pitch_scale) * tp2)
+        + 0.45 * np.sin(2.0 * math.pi * min(nyq * 0.88, 4120.0 * pitch_scale) * tp2 + 0.9)
+    ) * atk2 * np.exp(-tp2 / 0.010)
+    bolt2_noise = burst * (atk2 * np.exp(-tp2 / 0.006))[:, None]
+
+    mix = (
+        0.95 * np.stack([steel_l, steel_r], axis=1)
+        + 0.90 * burst * env_burst[:, None]
+        + 0.78 * np.stack([thud, thud], axis=1)
+        + 0.52 * np.stack([bolt2_tone, bolt2_tone * 0.94], axis=1)
+        + 0.48 * bolt2_noise
+    )
+    out += mix
+    out = np.tanh(2.1 * _normalize_peak(out))
+
+    sos_hp = signal.butter(2, 55.0 / nyq, btype="high", output="sos")
+    out = signal.sosfilt(sos_hp, out, axis=0)
+    tail = min(256, n // 6)
+    if tail > 1:
+        out[-tail:] *= (0.5 + 0.5 * np.cos(math.pi * np.linspace(0.0, 1.0, tail)))[:, None]
+    return _normalize_peak(out), pre_n
+
+
+def synth_tick(cue, rng):
+    """
+    Crisp metallic transient SFX peaked dead-on `t`:
+    - style="countdown" (default): metallic sonar countdown ping (`pitch_hz=1850.0`).
+    - style="blade": industrial metallic blade-cock / bolt-rack transient.
+    Returns (stereo_float64, peak_offset_samples).
+    """
+    style = str(cue.get("style", "countdown")).strip().lower()
+    pitch_hz = float(cue.get("pitch_hz", cue.get("freq_hz", 1850.0)))
+    if style == "blade":
+        return _synth_tick_blade(cue, rng, pitch_hz)
+    return _synth_tick_countdown(cue, rng, pitch_hz)
+
+
 SFX_SYNTH_MAP = {
     "whoosh": (synth_whoosh, -9.0),
     "shutter": (synth_shutter, -7.5),
     "sub_drop": (synth_sub_drop, -6.0),
     "riser": (synth_riser, -10.5),
     "reverb_hit": (synth_reverb_hit, -11.0),
+    "scratch": (synth_scratch, -6.5),
+    "tick": (synth_tick, -8.5),
 }
 
 
@@ -895,7 +1442,7 @@ def render_sfx_bus(n_samples, sfx_cues, global_sfx_gain_db=0.0):
         gain_lin = db_to_lin(gain_db)
 
         anchor_t = float(cue["end"] if ctype == "riser" else cue["t"])
-        tag = f"{ctype}:{idx}:{anchor_t:.4f}:{cue.get('dur', '')}"
+        tag = f"{ctype}:{idx}:{anchor_t:.4f}:{cue.get('dur', '')}:{cue.get('style', '')}"
         rng = make_rng(tag, seed_override=cue.get("seed"))
 
         buf, anchor_offset = synth_fn(cue, rng)
@@ -930,6 +1477,50 @@ def render_sfx_bus(n_samples, sfx_cues, global_sfx_gain_db=0.0):
 # 3. Manifest & Cue Loading + Auto-SFX Extraction
 # ---------------------------------------------------------------------------
 
+def _normalize_cue(item, idx, default_source="explicit"):
+    """Validate and normalize a single FX/SFX cue dict."""
+    if not isinstance(item, dict):
+        raise ValueError(f"Cue #{idx} must be a JSON object.")
+    c = dict(item)
+    ctype = str(c.get("type", "")).strip().lower()
+    if ctype not in ALL_CUE_TYPES:
+        raise ValueError(
+            f"Cue #{idx}: unsupported type '{ctype}' "
+            f"(expected one of {sorted(ALL_CUE_TYPES)})."
+        )
+    c["type"] = ctype
+    # Normalize anchor keys & optional style fields
+    if ctype == "riser":
+        if "end" not in c and "t" in c:
+            c["end"] = c["t"]
+        if "end" not in c:
+            raise ValueError(f"Cue #{idx} (riser): missing 'end' (or 't') timestamp.")
+        style = str(c.get("style", "tonal")).strip().lower()
+        if style not in ("tonal", "noise"):
+            raise ValueError(
+                f"Cue #{idx} (riser): unsupported style '{style}' (expected 'tonal' or 'noise')."
+            )
+        c["style"] = style
+    elif ctype in ("whoosh", "shutter", "sub_drop", "reverb_hit", "scratch", "tick"):
+        if "t" not in c:
+            raise ValueError(f"Cue #{idx} ({ctype}): missing 't' timestamp.")
+        if ctype == "tick":
+            style = str(c.get("style", "countdown")).strip().lower()
+            if style not in ("countdown", "blade"):
+                raise ValueError(
+                    f"Cue #{idx} (tick): unsupported style '{style}' (expected 'countdown' or 'blade')."
+                )
+            c["style"] = style
+    elif ctype in ("muffle", "silence", "bass_boost"):
+        if "start" not in c or "end" not in c:
+            raise ValueError(f"Cue #{idx} ({ctype}): requires 'start' and 'end'.")
+    elif ctype == "tape_stop":
+        if "start" not in c:
+            raise ValueError(f"Cue #{idx} (tape_stop): missing 'start'.")
+    c.setdefault("_source", default_source)
+    return c
+
+
 def load_fx_json(path):
     """Load explicit cues from a JSON list or an object with 'cues' / 'audio_fx'."""
     with open(path, "r", encoding="utf-8") as f:
@@ -947,36 +1538,7 @@ def load_fx_json(path):
     else:
         raise ValueError("Invalid fx JSON structure.")
 
-    out = []
-    for i, item in enumerate(cues):
-        if not isinstance(item, dict):
-            raise ValueError(f"Cue #{i} must be a JSON object.")
-        c = dict(item)
-        ctype = str(c.get("type", "")).strip().lower()
-        if ctype not in ALL_CUE_TYPES:
-            raise ValueError(
-                f"Cue #{i}: unsupported type '{ctype}' "
-                f"(expected one of {sorted(ALL_CUE_TYPES)})."
-            )
-        c["type"] = ctype
-        # Normalize anchor keys
-        if ctype == "riser":
-            if "end" not in c and "t" in c:
-                c["end"] = c["t"]
-            if "end" not in c:
-                raise ValueError(f"Cue #{i} (riser): missing 'end' (or 't') timestamp.")
-        elif ctype in ("whoosh", "shutter", "sub_drop", "reverb_hit"):
-            if "t" not in c:
-                raise ValueError(f"Cue #{i} ({ctype}): missing 't' timestamp.")
-        elif ctype == "muffle":
-            if "start" not in c or "end" not in c:
-                raise ValueError(f"Cue #{i} (muffle): requires 'start' and 'end'.")
-        elif ctype == "tape_stop":
-            if "start" not in c:
-                raise ValueError(f"Cue #{i} (tape_stop): missing 'start'.")
-        c.setdefault("_source", "explicit")
-        out.append(c)
-    return out
+    return [_normalize_cue(item, i, default_source="explicit") for i, item in enumerate(cues)]
 
 
 def _is_whoosh_transition(tr):
@@ -1013,15 +1575,16 @@ def _is_major_drop_cut(cut, t_start, last_drop_t):
 def extract_auto_cues_from_manifest(
     manifest_path,
     include_riser=True,
+    include_whoosh=False,
     min_gap_scale=1.0,
     audio_offset=0.0,
 ):
     """
-    Parse cut_list.json and generate tasteful, non-cluttered SFX cues:
-    - whip_* / zoom_* / spin_in -> whoosh peaked dead-on cut t_start
+    Parse cut_list.json and generate tasteful, non-cluttered, swish-free SFX cues:
     - type == "still" -> shutter peaked dead-on cut t_start
     - pulse == "drop_kick" or major-drop flash -> sub_drop peaked dead-on cut t_start
-      (+ optional 1.4s riser leading into the first major drop!)
+      (+ optional 1.4s tonal riser leading into the first major drop!)
+    - whip_* / zoom_* / spin_* -> whoosh ONLY when include_whoosh=True (default False)
     Also extracts any explicit 'audio_fx' cues embedded in the manifest object.
     """
     with open(manifest_path, "r", encoding="utf-8") as f:
@@ -1033,11 +1596,8 @@ def extract_auto_cues_from_manifest(
     elif isinstance(raw, dict) and isinstance(raw.get("cuts"), list):
         cuts_raw = raw["cuts"]
         if isinstance(raw.get("audio_fx"), list):
-            for item in raw["audio_fx"]:
-                c = dict(item)
-                c["type"] = str(c.get("type", "")).strip().lower()
-                c.setdefault("_source", "manifest")
-                embedded_fx.append(c)
+            for idx, item in enumerate(raw["audio_fx"]):
+                embedded_fx.append(_normalize_cue(item, idx, default_source="manifest"))
     else:
         raise ValueError("Manifest must be a JSON array of cuts or an object with a 'cuts' array.")
 
@@ -1090,8 +1650,8 @@ def extract_auto_cues_from_manifest(
                 })
                 last_t_by_type["shutter"] = t_audio
 
-        # 2. Whip / Zoom / Spin transition -> whoosh (skip t=0 opening frame)
-        if t_audio > 0.05 and _is_whoosh_transition(tr):
+        # 2. Whip / Zoom / Spin transition -> whoosh (opt-in via --include-whoosh; skip t=0)
+        if include_whoosh and t_audio > 0.05 and _is_whoosh_transition(tr):
             gap = DEFAULT_AUTO_MIN_GAP["whoosh"] * min_gap_scale
             if (t_audio - last_t_by_type["whoosh"]) >= gap:
                 auto_cues.append({
@@ -1103,7 +1663,7 @@ def extract_auto_cues_from_manifest(
                 })
                 last_t_by_type["whoosh"] = t_audio
 
-        # 3. Major drop -> sub_drop (+ optional 1.4s riser into first major drop)
+        # 3. Major drop -> sub_drop (+ optional 1.4s tonal riser into first major drop)
         if t_audio > 0.05 and _is_major_drop_cut(item, t_audio, last_drop_t):
             gap = DEFAULT_AUTO_MIN_GAP["sub_drop"] * min_gap_scale
             if (t_audio - last_t_by_type["sub_drop"]) >= gap:
@@ -1112,6 +1672,7 @@ def extract_auto_cues_from_manifest(
                         "type": "riser",
                         "end": round(t_audio, 4),
                         "dur": 1.40,
+                        "style": "tonal",
                         "gain_db": -10.5,
                         "_source": "auto:first_drop_riser",
                     })
@@ -1268,22 +1829,42 @@ def _format_cue_params(cue):
         )
     if ctype == "tape_stop":
         return f"dur={cue.get('dur', 0.45)}s end_rate={cue.get('end_rate', 0.12)}x"
+    if ctype == "silence":
+        return (
+            f"fade={float(cue.get('fade_ms', 3.0)):.1f}ms "
+            f"mute_sfx={bool(cue.get('mute_sfx', True))}"
+        )
+    if ctype == "bass_boost":
+        return (
+            f"gain={float(cue.get('gain_db', 3.0)):+.1f}dB "
+            f"<={float(cue.get('freq_hz', 95.0)):.0f}Hz "
+            f"pres={float(cue.get('presence_db', 0.8)):+.1f}dB "
+            f"fade={float(cue.get('fade_ms', 35.0)):.0f}ms"
+        )
     if ctype == "whoosh":
-        return f"dur={cue.get('dur', 0.32)}s gain={cue.get('gain_db', -9.0):+.1f}dB"
+        return f"dur={cue.get('dur', 0.32)}s gain={float(cue.get('gain_db', -9.0)):+.1f}dB"
     if ctype == "shutter":
-        return f"mirror={cue.get('mirror_ms', 38.0):.0f}ms gain={cue.get('gain_db', -7.5):+.1f}dB"
+        return f"mirror={float(cue.get('mirror_ms', 38.0)):.0f}ms gain={float(cue.get('gain_db', -7.5)):+.1f}dB"
     if ctype == "sub_drop":
-        return f"dur={cue.get('dur', 0.85)}s gain={cue.get('gain_db', -6.0):+.1f}dB"
+        return f"dur={cue.get('dur', 0.85)}s gain={float(cue.get('gain_db', -6.0)):+.1f}dB"
     if ctype == "riser":
-        return f"dur={cue.get('dur', 1.80)}s gain={cue.get('gain_db', -10.5):+.1f}dB"
+        style = str(cue.get("style", "tonal")).lower()
+        root_str = f" root={float(cue.get('root_hz', 65.41)):.1f}Hz" if style == "tonal" else ""
+        return f"style={style} dur={cue.get('dur', 1.80)}s{root_str} gain={float(cue.get('gain_db', -10.5)):+.1f}dB"
     if ctype == "reverb_hit":
-        return f"dur={cue.get('dur', 1.20)}s gain={cue.get('gain_db', -11.0):+.1f}dB"
+        return f"dur={cue.get('dur', 1.20)}s gain={float(cue.get('gain_db', -11.0)):+.1f}dB"
+    if ctype == "scratch":
+        return f"dur={float(cue.get('dur', 0.38)):.2f}s gain={float(cue.get('gain_db', -6.5)):+.1f}dB"
+    if ctype == "tick":
+        style = str(cue.get("style", "countdown")).lower()
+        pitch = float(cue.get("pitch_hz", cue.get("freq_hz", 1850.0)))
+        return f"style={style} pitch={pitch:.0f}Hz gain={float(cue.get('gain_db', -8.5)):+.1f}dB"
     return ""
 
 
 def _format_cue_time(cue):
     ctype = cue["type"]
-    if ctype == "muffle":
+    if ctype in ("muffle", "silence", "bass_boost"):
         return f"{float(cue['start']):6.2f}s -> {float(cue['end']):6.2f}s"
     if ctype == "tape_stop":
         s = float(cue["start"])
@@ -1355,12 +1936,17 @@ def parse_args(argv=None):
     p.add_argument(
         "--auto-sfx",
         action="store_true",
-        help="Auto-extract tasteful SFX cues (whoosh/shutter/sub_drop/riser) from --manifest.",
+        help="Auto-extract swish-free SFX cues (shutter/sub_drop/tonal riser) from --manifest.",
+    )
+    p.add_argument(
+        "--include-whoosh",
+        action="store_true",
+        help="Also emit auto-extracted whoosh SFX on whip/zoom/spin cuts with --auto-sfx (off by default).",
     )
     p.add_argument(
         "--no-auto-riser",
         action="store_true",
-        help="Disable the automatic 1.4s riser leading into the first major drop.",
+        help="Disable the automatic 1.4s tonal riser leading into the first major drop.",
     )
     p.add_argument(
         "--min-gap-scale",
@@ -1423,6 +2009,7 @@ def main(argv=None):
         extracted_auto, embedded_fx = extract_auto_cues_from_manifest(
             args.manifest,
             include_riser=(not args.no_auto_riser),
+            include_whoosh=bool(args.include_whoosh),
             min_gap_scale=max(0.2, float(args.min_gap_scale)),
             audio_offset=float(args.audio_offset),
         )
@@ -1441,19 +2028,28 @@ def main(argv=None):
         with open(args.dump_cues, "w", encoding="utf-8") as f:
             json.dump({"cues": clean_dump}, f, indent=2)
 
-    # 3. Apply Music Filter Automation (tape_stop first, then muffle)
+    # 3. Apply Music Filter Automation (tape_stop -> muffle -> bass_boost -> silence)
     processed_music = music.copy()
     tape_cues = [c for c in all_cues if c["type"] == "tape_stop"]
     muffle_cues = [c for c in all_cues if c["type"] == "muffle"]
+    bass_boost_cues = [c for c in all_cues if c["type"] == "bass_boost"]
+    silence_cues = [c for c in all_cues if c["type"] == "silence"]
     sfx_cues = [c for c in all_cues if c["type"] in SFX_TYPES]
 
     for c in tape_cues:
         processed_music = apply_tape_stop_cue(processed_music, c)
     for c in muffle_cues:
         processed_music = apply_muffle_cue(processed_music, c)
+    for c in bass_boost_cues:
+        processed_music = apply_bass_boost_cue(processed_music, c)
+    for c in silence_cues:
+        processed_music = apply_silence_cue(processed_music, c)
 
-    # 4. Synthesize & Mix SFX Bus
+    # 4. Synthesize & Mix SFX Bus (and optionally carve silence vacuums on bleeding SFX)
     sfx_bus, _ = render_sfx_bus(n_samples, sfx_cues, global_sfx_gain_db=args.sfx_gain)
+    for c in silence_cues:
+        if bool(c.get("mute_sfx", True)):
+            sfx_bus = apply_silence_cue(sfx_bus, c)
     sfx_peak_db = lin_to_db(np.max(np.abs(sfx_bus))) if sfx_cues else -120.0
 
     mixed = processed_music + sfx_bus

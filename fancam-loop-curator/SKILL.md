@@ -165,10 +165,13 @@ $PY "$SKILL/scripts/render_clip.py" "$WORK/slice_1.mp4" "$WORK/out/clip_01.mp4" 
     --start 2.40 --dur 4.10 --seed 0.50,0.40 --target upper --out-json "$WORK/track.json"
 
   # Or render a sub-pixel eye-locked clip (pins eyes dead-on 0.50,0.34 across cuts & motion):
+  # For multi-shot eye-lock match-cut runs, use IDENTICAL --target-eye & --eye-scale (e.g. 0.215) + --lock-roll --border-mode cover across every clip!
   $PY "$SKILL/scripts/ai_track.py" --mode eye-lock --in "$WORK/slice_1.mp4" \
-    --start 2.40 --dur 4.10 --seed 0.50,0.35 --target-eye 0.50,0.34 \
-    --width 1080 --height 1920 --out "$WORK/out/eyelock_01.mp4" --qa-out "$WORK/qa_eyelock.jpg"
+    --start 2.40 --dur 4.10 --seed 0.50,0.35 --target-eye 0.50,0.34 --eye-scale 0.215 \
+    --lock-roll --border-mode cover --width 1080 --height 1920 \
+    --out "$WORK/out/eyelock_01.mp4" --qa-out "$WORK/qa_eyelock.jpg"
   ```
+- **Watermark-Free Vertical FanCam Cropping**: On native vertical `2160x3840` broadcast fancams with top-right & bottom-left channel logos, `--crop-h 0.78 --track-lock-y` (`cy≈0.48`) yields a razor-sharp `1684x2994 -> 1080x1920` downscale with 100% zero watermarks; on horizontal `3840x2160` FaceCams with a top-left corner pill, full-height `9:16` crops (`cx >= 0.30`) eliminate it with zero zoom loss.
 - `render_clip.py` enforces `--strict-res` / `--min-crop-h`, checks Frame-0 luma automatically, and prints **`Optical QA: FSNR=... FFT_D=... MSR=...`** (warns if `FSNR < 20` or `FFT_D < 0.025`; exits non-zero if `--min-fsnr` is violated).
 - Quality presets: `720p` (default, CRF 18, `maxrate 10M`), `1080p` (CRF 19, `maxrate 12M`), `480p` (compact). Clean slow-mo cadences only: `1.00x`, `0.70x–0.75x`, or exact `0.50x` (avoid `--minterpolate` except clean dark bokeh). Silent MP4 default; `--gif`/`--webp` only on request.
 
