@@ -1,15 +1,17 @@
 ---
 name: fancam-compilation-editor
 description: >-
-  Orchestrate multi-fancam beat-synced K-pop music compilations from multiple
-  4K60 stage fancams (plus optional crisp editorial/POV/still sources) and a clean
-  studio audio track. Use when the user asks to build a compilation, edit, FMV,
-  beat-synced montage, or multi-stage highlight reel across multiple outfits.
+  Orchestrate adult (18+1m), sensual/alluring multi-fancam beat-synced K-pop
+  compilations (horizontal 16:9 twin_zoom/triptych or intimate 3:4 portrait)
+  with slow-mo savoring holds, velocity ramps, anatomical curve/skin zooms, and
+  choreo-synced drops from 4K60 stage fancams and editorial stills. Use for
+  sensual/hot/lewd adult showcases; for 100% SFW, wholesome, zero-slow-mo, or
+  whole-group vertical TikTok/Reels edits, use `kpop-tiktok-editor` instead.
 ---
 
 # Multi-Fancam Beat-Synced Compilation Editor
 
-Orchestrate a crisp, zero-drift, sensual K-pop compilation across **6–8 visually distinct 4K60 sources** (plus optional razor-sharp editorial stills) set to a clean studio master track.
+Orchestrate a crisp, zero-drift, **adult (`18+1m`) sensual/alluring** K-pop compilation across **6–8 visually distinct 4K60 sources** (plus optional razor-sharp editorial stills) set to a clean studio master track — excelling at horizontal `16:9` (`608+1312` `twin_zoom`s & `608|704|608` triptychs) and intimate `3:4` showcases with slow-mo savoring holds and kinetic ramps. *(For 100% SFW, wholesome, whole-group, zero-slow-mo vertical TikTok/Reels edits, use the sibling skill **`kpop-tiktok-editor`** instead.)*
 
 This skill owns **multi-clip compilation orchestration**: uniform canvas locking, Pre-Edit Editorial Dial Blueprint, sharp source scouting, audio beat/phrasing & millisecond choreo-sync mapping, parallel harvesting, mixed-media still bursts & canvas-native splits, and zero-drift kinetic assembly + visual QA. For the full **8-principle adult-allure psychology, 6 Composable Taste Dimensions, 5-Act Erotic Arc, 30:1 Pacing Dynamic Range, Kinetic Restraint Rule, and Anti-Pattern Reject List**, read [editorial_taste.md](./references/editorial_taste.md). For single-clip gimbal tracking (`render_clip.py --auto-track`) and contact-sheet scanning (`make_grid.py`), invoke **`fancam-loop-curator`**.
 
