@@ -20,7 +20,11 @@ This skill owns **multi-clip compilation orchestration**: uniform canvas locking
 ## 1. Prerequisites & Portable Setup
 
 - **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow`, `numpy`, and `scipy` (`pip install Pillow numpy scipy`, or `uv run --with pillow --with numpy --with scipy python3`).
-- **Companion skill**: `fancam-loop-curator` (`scripts/probe_fancams.py`, `scripts/make_grid.py`, `scripts/render_clip.py`).
+- **Optional Pro VFX / AI packages** *(100% opt-in; core pipeline works without them)*:
+  - **Pro Sound Design ([`scripts/mix_audio_fx.py`](./scripts/mix_audio_fx.py))**: Zero extra deps (`numpy` + `scipy` + `ffmpeg`).
+  - **GPU Shader Compositor ([`scripts/gpu_compositor.py`](./scripts/gpu_compositor.py))**: `pip install av moderngl` (real-time headless OpenGL/Metal GLSL on Apple Silicon & desktop GPUs).
+  - **AI Portrait Rotoscoping ([`scripts/roto_fx.py`](./scripts/roto_fx.py))**: `pip install opencv-python onnxruntime` (auto-caches `RobustVideoMatting` ONNX weights in `~/.cache/fancam_models/`).
+- **Companion skill**: `fancam-loop-curator` (`scripts/probe_fancams.py`, `scripts/make_grid.py`, `scripts/render_clip.py`, optional `scripts/ai_track.py`).
 - **Shell variables** (portable across any machine):
   ```bash
   PY="${PY:-python3 -B}"
@@ -180,5 +184,28 @@ What `assemble_compilation.py` guarantees automatically:
 - **Zero-drift 60fps normalization & opt-in kinetic engine**: Cumulative integer frame schedule at `60000/1001` CFR, analytical cosine `velocity_ramp`, forward/zero-freeze `pingpong` `repeat_window`, sub-pixel Pillow float-box `still` zoom, whitelisted `blackout` breaths, `flash` bloom & `whip_v`/`whip_h` 1D directional blur snaps, `drop_kick` even-cropped zoom-pump, and fast YUV-native `--grade none|glossy|glossy-vignette`.
 - **Automatic QA**: Frame-0 luma guard + `--poster-out`, paginated `--cut-qa-out` sheets (`IN +0.05s` & `MID 50%` with `y=10%` guides), and `blackdetect=d=0.015` (whitelisting intentional `blackout` cuts while hard-failing unintended black gaps under `--strict-qa`).
 
-#### C. Mandatory Final Visual QA
-Never deliver without inspecting **`$WORK/qa_frame0_poster.jpg`** AND **`$WORK/qa_cuts*.jpg`** via `read_file`: verify bright iconic Frame 0, zero sliced faces at `y=10%`, clean split/still framing, cohesive chromatic chapters, pure full-screen Breathless Afterglow outro, and `Blackdetect QA: PASS`. Clean up temp files after delivery.
+#### C. Optional Pro Sound Design, GPU Shader VFX & AI Rotoscoping (100% Opt-In)
+Elevate key drops and silky stage gloss without breaking the **15–25% Kinetic Restraint Rule**:
+```bash
+# 1. Pro Sound Design (run BEFORE assemble_compilation.py to produce upgraded master audio):
+# Auto-syncs whoosh/shutter/riser/sub_drop from cut_list.json + optional custom LPF muffle/tape_stop cues
+$PY "$COMP_SKILL/scripts/mix_audio_fx.py" --audio "$WORK/audio.m4a" \
+  --manifest "$WORK/cut_list.json" --auto-sfx --fx-json "$WORK/audio_fx.json" \
+  --out "$WORK/audio_fx.m4a"
+
+# 2. GPU Shader VFX Post-Pass (run AFTER assemble_compilation.py — Metal/OpenGL real-time):
+# Mirrored Motion Tile zoom/whip/spin + damped S_Shake + radial chroma + 2-level Deep Glow + subtle grain
+$PY "$COMP_SKILL/scripts/gpu_compositor.py" --in "$WORK/final_compilation.mp4" \
+  --timeline "$WORK/cut_list.json" --glow 0.28 --grain 0.025 \
+  --out "$WORK/final_compilation_vfx.mp4"
+
+# 3. AI Portrait Rotoscoping (run on a single hero clip BEFORE assembly — always inspect --panel-qa!):
+# Modes: fg-overlay (float crisp subject over split-screen seam), clone-popout (luminous drop silhouette), text-behind
+$PY "$COMP_SKILL/scripts/roto_fx.py" --mode fg-overlay \
+  --in "$WORK/clips/cam1_hero.mp4" --bg "$WORK/clips/split_twin.mp4" \
+  --scale 0.88 --dy 0.06 --edge-shadow --panel-qa "$WORK/qa_roto.jpg" \
+  --out "$WORK/clips/roto_hero.mp4"
+```
+
+#### D. Mandatory Final Visual QA
+Never deliver without inspecting **`$WORK/qa_frame0_poster.jpg`** AND **`$WORK/qa_cuts*.jpg`** (plus any `--panel-qa` sheets from `roto_fx.py`) via `read_file`: verify bright iconic Frame 0, zero sliced faces at `y=10%`, clean split/still/roto framing, cohesive chromatic chapters, pure full-screen Breathless Afterglow outro, and `Blackdetect QA: PASS`. Clean up temp files after delivery.

@@ -52,7 +52,17 @@ Ideal for maximum replayability and zero filler:
 
 ---
 
-## 5. Quality & Anti-Pattern Reject List
+## 5. Viral Polish: Sound Design, GPU VFX, Eye-Lock & AI Roto (Opt-In)
+
+When elevating a `1.0x` edit from "clean" to "viral TikTok showcase," deploy the 4 pro engines surgically so they amplify the music rather than cluttering the frame:
+- **Sound Design (`mix_audio_fx.py`)**: Use **one** signature underwater LPF `muffle` (`~580 Hz`, `-2.5 dB`) over a `2–4s` pre-chorus build that snaps cleanly to `20 kHz` on the chorus drop + `sub_drop`, paired with auto-synced `whoosh` (whip/zoom transitions) and crisp DSLR `shutter` clicks (on `1-1-2` concept-still bursts).
+- **GPU Shader Transitions & Glow (`gpu_compositor.py`)**: Apply subtle **Deep Glow** (`--glow 0.25–0.35`, `--grain 0.02–0.03`) globally for that glassy After-Effects finish, and tag `cut_list.json` drop/chapter boundaries with seamless Mirrored Motion Tile `zoom_in`/`zoom_out`, `whip_left`/`whip_right`, `spin_in`, damped `S_Shake` (`micro`/`drop`), and subtle radial `chroma` (`0.4–0.7`) on **15–25% of cuts max**.
+- **Eye-Lock Match-Cuts (`ai_track.py --mode eye-lock`)**: Pin eyes dead-center (`0.50, 0.34`) across `3–6` rapid `1.0x` outfit or member cuts on a catchy chorus hook for instant scroll-stopping hypnosis.
+- **AI Portrait Rotoscoping (`roto_fx.py`)**: Keep it iconic and restrained — **1–2 moments per edit max**: e.g., `--mode text-behind` (clean 1–2 word song/group/member title sliding behind the dancer's hair/shoulders on the hook) OR `--mode clone-popout` (luminous silhouette peel right on the main chorus drop). Always inspect `--panel-qa` to verify clean hair edges and crisp typography.
+
+---
+
+## 6. Quality & Anti-Pattern Reject List
 
 Reject or re-cut immediately if ANY of the following appear:
 - **Any slow-mo (`<1.0x`) or `velocity_ramp`**: Violates the real-time TikTok energy law.

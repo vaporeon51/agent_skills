@@ -14,7 +14,7 @@ description: >-
 
 Orchestrate crisp, high-energy, **100% SFW** vertical K-pop edits (**`9:16` `1080x1920`** default for TikTok/Reels/Shorts, or **`3:4` `1080x1440`** for portrait feeds) at **strictly `1.0x` real-time (`59.94 fps`) — ZERO slow-mo!**
 
-This skill reuses the shared media engines in sibling skills **`fancam-loop-curator`** (`probe_fancams.py`, `make_grid.py`, `render_clip.py`) and **`fancam-compilation-editor`** (`analyze_beats.py`, `sync_choreo.py`, `make_photo_burst.py`, `make_split_clip.py`, `assemble_compilation.py`) with **zero code duplication**, while enforcing a completely separate, contamination-free **Wholesome / Whole-Group / Zero-Slow-Mo Editorial Doctrine** detailed in [tiktok_taste.md](./references/tiktok_taste.md).
+This skill reuses the shared media engines in sibling skills **`fancam-loop-curator`** (`probe_fancams.py`, `make_grid.py`, `render_clip.py`, optional `ai_track.py`) and **`fancam-compilation-editor`** (`analyze_beats.py`, `sync_choreo.py`, `make_photo_burst.py`, `make_split_clip.py`, `assemble_compilation.py`, plus optional `mix_audio_fx.py`, `gpu_compositor.py`, and `roto_fx.py`) with **zero code duplication**, while enforcing a completely separate, contamination-free **Wholesome / Whole-Group / Zero-Slow-Mo Editorial Doctrine** detailed in [tiktok_taste.md](./references/tiktok_taste.md).
 
 ---
 
@@ -36,7 +36,8 @@ This skill reuses the shared media engines in sibling skills **`fancam-loop-cura
 
 ## 2. Prerequisites & Portable Setup
 
-- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow`, `numpy`, and `scipy`.
+- **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow`, `numpy`, and `scipy` (covers the core pipeline + pro SFX mastering via `mix_audio_fx.py`).
+- **Optional Viral VFX / AI packages** *(100% opt-in)*: `pip install av moderngl` (real-time GPU shader VFX via `gpu_compositor.py`), `pip install opencv-python mediapipe` (sub-pixel eye-lock match-cuts via `ai_track.py`), `pip install opencv-python onnxruntime` (AI portrait rotoscoping via `roto_fx.py`, weights auto-cached in `~/.cache/fancam_models/`).
 - **Shared sibling scripts** (no script duplication — point directly to sibling folders):
   ```bash
   PY="${PY:-python3 -B}"
@@ -93,17 +94,32 @@ Before cutting clips, write a quick blueprint:
 - Render all clips strictly at **`--speed 1.0`** with `--aspect 9:16 --out-height 1920` (or `3:4` / `1440`), `--auto-track --strict-res --min-fsnr 22 --crf 18 --maxrate 14M`:
   - **Choreo Plates**: Render continuous `1.0x` auto-tracked plates over Chorus 1 / Chorus 2 / Dance Break windows using exact `sync_choreo.py` offsets so Stage 4 can match-cut mid-move across stages & members!
   - **Solo / Killing-Part / Group Highlights**: Keep clean `~10%` headroom (`No-Slice Anatomy Rule`: never chop eyes, forehead, or chins!). For full-group formation shots in `9:16`/`3:4`, frame the center 2–4 performers cleanly or use clean tight MV/Studio Choom framing (never distant blurry specks).
+- **Optional Eye-Lock Match-Cuts (`ai_track.py --mode eye-lock`)**: For hypnotic chorus outfit/member swaps where eyes stay pinned dead-center across cuts (`~2 px` precision), render `1.0x` eye-locked clips via `$PY "$LOOP_SKILL/scripts/ai_track.py" --mode eye-lock --target-eye 0.50,0.34 --width 1080 --height 1920 --qa-out "$WORK/qa_eyelock.jpg"`.
 - Visually inspect clips via `make_grid.py --mode qa-hq` (`read_file`) to confirm sharp 1:1 focus and clean headroom.
 
-### Stage 4 — Optional Mixed-Media Accents (`1.0x` Real-Time Only)
+### Stage 4 — Optional Mixed-Media, AI Roto & Sound Design (`1.0x` Real-Time Only)
 - **`1-1-2` Concept-Still + Video Burst (`make_photo_burst.py --spec`)**: 2 crisp official concept stills (`~0.4–0.5s` each) sliding/whipping `133ms` pre-beat into `1.0x` moving stage/MV choreography.
 - **Clean Duo/Group `stack2` Split (`make_split_clip.py --layout stack2 --top-cy 0.28 --bottom-cy 0.28 --panel-qa`)**: Opt-in peak accent (e.g., two members dancing in sync, or an anchored 1-beat member-roll drum fill via `--swap-panel bottom`). Keep BOTH panels clearly head-safe and face-anchored (no bobble-head stacking!).
+- **AI Portrait Rotoscoping (`roto_fx.py`, always verify `--panel-qa`)**:
+  ```bash
+  # Bold glowing title/lyric text sliding BEHIND the performer's hair & shoulders:
+  $PY "$COMP_SKILL/scripts/roto_fx.py" --mode text-behind --in "$WORK/clips/hook.mp4" \
+    --text "SONG TITLE" --font-size 240 --text-y 0.38 --slide-in --glow \
+    --panel-qa "$WORK/qa_roto_text.jpg" --out "$WORK/clips/hook_textbehind.mp4"
+  # Also supports --mode clone-popout (luminous chorus-drop silhouette peel) and --mode fg-overlay (float over stack2)
+  ```
+- **Pro Sound Design (`mix_audio_fx.py`, run BEFORE Stage 5 assembly)**: Build drop tension with a smooth underwater LPF `muffle` snapping instantly to `20kHz` dead-on the chorus drop + auto-synced `whoosh`/`shutter`/`riser`/`sub_drop` cues from `cut_list.json`:
+  ```bash
+  $PY "$COMP_SKILL/scripts/mix_audio_fx.py" --audio "$WORK/song_audio.m4a" \
+    --manifest "$WORK/cut_list.json" --auto-sfx --fx-json "$WORK/audio_fx.json" \
+    --out "$WORK/song_audio_fx.m4a"
+  ```
 
-### Stage 5 — Zero-Drift Assembly & Full Visual QA (`assemble_compilation.py`)
+### Stage 5 — Zero-Drift Assembly, Optional GPU VFX & Full Visual QA
 ```bash
 $PY "$COMP_SKILL/scripts/assemble_compilation.py" \
   --manifest "$WORK/cut_list.json" \
-  --audio "$WORK/song_audio.m4a" \
+  --audio "$WORK/song_audio_fx.m4a" \
   --output "$WORK/final_tiktok_9x16.mp4" \
   --width 1080 --height 1920 --fps 60000/1001 \
   --crf 18 --maxrate 14M --bufsize 28M \
@@ -111,6 +127,11 @@ $PY "$COMP_SKILL/scripts/assemble_compilation.py" \
   --strict-qa \
   --poster-out "$WORK/qa_frame0_poster.jpg" \
   --cut-qa-out "$WORK/qa_cuts.jpg"
+
+# Optional real-time GPU Shader VFX pass (Mirrored Motion Tile zoom/whip/spin + S_Shake + Deep Glow + grain):
+$PY "$COMP_SKILL/scripts/gpu_compositor.py" --in "$WORK/final_tiktok_9x16.mp4" \
+  --timeline "$WORK/cut_list.json" --glow 0.30 --grain 0.025 \
+  --out "$WORK/final_tiktok_9x16_vfx.mp4"
 ```
 **Mandatory Final Verification (`read_file`):**
 1. **Frame-0 Poster (`qa_frame0_poster.jpg`)**: Bright, sharp, high-charisma smile/gaze/pose, unobstructed, `fade_in=0.0`.

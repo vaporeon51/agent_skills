@@ -92,7 +92,7 @@ Standalone loops default strictly to **face-anchored scales** (`HERO-3Q`, `BUST-
 ## 3. Prerequisites & Portable Setup
 
 - **Required tools**: `yt-dlp`, `ffmpeg`, `ffprobe`, and `python3` with `Pillow`, `numpy`, and `scipy` (`pip install Pillow numpy scipy`, or `uv run --with pillow --with numpy --with scipy python3`).
-- **Optional tools** (only for `--gif` / `--webp`): `gifsicle`; `gif2webp`.
+- **Optional tools**: `gifsicle` / `gif2webp` (only for `--gif` / `--webp`); `opencv-python` + `mediapipe` (`pip install opencv-python mediapipe`) for optional AI face/pose tracking & eye-lock match-cuts via [`scripts/ai_track.py`](./scripts/ai_track.py) (model weights auto-cache to `~/.cache/fancam_models/`).
 - **Portable across minimal `ffmpeg` builds** (no `drawtext`/`libwebp` required): [`scripts/probe_fancams.py`](./scripts/probe_fancams.py), [`scripts/make_grid.py`](./scripts/make_grid.py), and [`scripts/render_clip.py`](./scripts/render_clip.py) use `ffmpeg` + `Pillow`/`numpy`/`scipy`.
 - **Shell variables**:
   ```bash
@@ -158,6 +158,17 @@ $PY "$SKILL/scripts/render_clip.py" "$WORK/slice_1.mp4" "$WORK/out/clip_01.mp4" 
   --poster-out "$WORK/qa_frame0_poster.jpg"
 ```
 - `--auto-track` uses bidirectional ZNCC + torso refinement + zero-phase Gaussian smoothing (`--track-smooth 0.30`; add `--track-lock-y` or `--track-debug` as needed).
+- **Optional AI Keypoint Tracking & Eye-Lock ([`scripts/ai_track.py`](./scripts/ai_track.py))**: On fast choreography, crowded multi-member stages, or pixel-exact match-cut shots, run MediaPipe face+pose tracking with Hungarian multi-person lock (auto-falls back to OpenCV Haar if offline):
+  ```bash
+  # Generate ready-to-paste smoothed --keyframes anchors (targets: face|upper|torso|hips):
+  $PY "$SKILL/scripts/ai_track.py" --mode anchors --in "$WORK/slice_1.mp4" \
+    --start 2.40 --dur 4.10 --seed 0.50,0.40 --target upper --out-json "$WORK/track.json"
+
+  # Or render a sub-pixel eye-locked clip (pins eyes dead-on 0.50,0.34 across cuts & motion):
+  $PY "$SKILL/scripts/ai_track.py" --mode eye-lock --in "$WORK/slice_1.mp4" \
+    --start 2.40 --dur 4.10 --seed 0.50,0.35 --target-eye 0.50,0.34 \
+    --width 1080 --height 1920 --out "$WORK/out/eyelock_01.mp4" --qa-out "$WORK/qa_eyelock.jpg"
+  ```
 - `render_clip.py` enforces `--strict-res` / `--min-crop-h`, checks Frame-0 luma automatically, and prints **`Optical QA: FSNR=... FFT_D=... MSR=...`** (warns if `FSNR < 20` or `FFT_D < 0.025`; exits non-zero if `--min-fsnr` is violated).
 - Quality presets: `720p` (default, CRF 18, `maxrate 10M`), `1080p` (CRF 19, `maxrate 12M`), `480p` (compact). Clean slow-mo cadences only: `1.00x`, `0.70x–0.75x`, or exact `0.50x` (avoid `--minterpolate` except clean dark bokeh). Silent MP4 default; `--gif`/`--webp` only on request.
 
